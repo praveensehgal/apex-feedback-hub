@@ -542,9 +542,10 @@ one from the timeline with `afh_comment_pkg.archive_comment`, which is also audi
 
 Every material change on a ticket raises an *event*: new ticket, assignment, mention, comment,
 information request and response, status change, priority change, release change, ready for
-testing, test request and outcome, resolution, closure, reopening, and duplicate merge. The event
-goes to the user it is aimed at (the assignee, the reporter asked a question, the tester) and to
-every follower except the person who caused it. Each recipient's preferences decide the channel:
+testing, test request and outcome, resolution, closure, reopening, and duplicate merge. An
+assignment, mention, information request or test request goes only to the person it is aimed at.
+Every other event goes to the ticket's followers. The person who caused the event isn't notified.
+Each recipient's preferences decide the channel:
 
 - **In-app:** always available. The bell, the Notification Center (page 50) and My Work.
 - **E-mail:** sent immediately, or collected into a daily or weekly digest.
@@ -649,7 +650,8 @@ clears it, and the next sign-in on the Hub's own login page may fill it again.
 
 The subject reads `[<Product> <ENV>] FB-0203 - <what happened>`. The body has the ticket title,
 status, who acted, the application, the environment the ticket came from, a short summary and a
-link. Restricted facts (page items, internal notes, diagnostics) are never put in mail.
+link. The mail asking a reporter for information contains the question (the first 900 characters
+of a long one). Restricted facts (page items, internal notes, diagnostics) are never put in mail.
 
 ### Where does the link in the mail go?
 

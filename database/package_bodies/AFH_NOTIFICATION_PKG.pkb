@@ -393,6 +393,9 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     l_link   VARCHAR2(500 CHAR);
     l_counts apex_t_number := apex_t_number(0, 0, 0);
     l_direct VARCHAR2(1);
+    -- "Assigned to you", "Information requested from you", "Test requested from you" and "You were
+    -- mentioned" speak to one person: followers never receive them.
+    l_personal VARCHAR2(1) := CASE WHEN is_direct_event(p_event_code) THEN 'Y' ELSE 'N' END;
   BEGIN
     assert_event(p_event_code);
     BEGIN
@@ -406,7 +409,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
                 FROM afh_users u
                WHERE u.is_active = 'Y'
                  AND (u.user_id = p_target_user_id
-                      OR u.user_id IN (SELECT f.user_id FROM afh_followers f WHERE f.ticket_id = p_ticket_id))
+                      OR (l_personal = 'N'
+                          AND u.user_id IN (SELECT f.user_id FROM afh_followers f WHERE f.ticket_id = p_ticket_id)))
                  AND (p_notify_actor = 'Y' OR l_actor IS NULL OR u.user_id <> l_actor)
                ORDER BY u.user_id) LOOP
       l_direct := CASE WHEN r.user_id = p_target_user_id

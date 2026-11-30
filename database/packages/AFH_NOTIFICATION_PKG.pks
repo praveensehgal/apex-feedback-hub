@@ -74,6 +74,7 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
   -- ----------------------------------------------------------------- raising events (package code)
   -- Fan out one event: recipients = p_target_user_id (direct) plus active followers of
   -- the ticket, minus the actor (unless p_notify_actor='Y'), each through resolve_channels.
+  -- Direct events (is_direct_event) go to p_target_user_id only, never to followers.
   -- Creates IN_APP rows (state NEW), EMAIL rows (state QUEUED), DIGEST rows (state NEW).
   -- Restricted facts are never placed in subject/body. Runs in the caller's transaction.
   PROCEDURE raise_event(

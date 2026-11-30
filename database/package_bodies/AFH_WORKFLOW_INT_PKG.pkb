@@ -2,6 +2,7 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
   -- Private engine for afh_workflow_pkg. See the spec header for the contract.
 
   c_reason_excerpt CONSTANT PLS_INTEGER := 200;
+  c_question_max   CONSTANT PLS_INTEGER := 900;   -- characters of the question carried in the request mail
 
   -- ------------------------------------------------------------------ small helpers
   FUNCTION has_token(p_list IN VARCHAR2, p_token IN VARCHAR2) RETURN BOOLEAN IS
@@ -374,6 +375,19 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
     WHEN NO_DATA_FOUND THEN RETURN FALSE;
   END is_terminal;
 
+  -- Text of the information request notification: the question itself (also posted as a public
+  -- comment), shortened when very long. A placeholder value holds 4000 bytes.
+  FUNCTION question_summary(p_ticket_no IN VARCHAR2, p_question IN VARCHAR2) RETURN VARCHAR2 IS
+    l_question VARCHAR2(4000 CHAR) := TRIM(p_question);
+  BEGIN
+    IF l_question IS NULL THEN
+      RETURN 'More information requested on ' || p_ticket_no;
+    END IF;
+    RETURN 'Question: ' || SUBSTR(l_question, 1, c_question_max)
+        || CASE WHEN LENGTH(l_question) > c_question_max
+                THEN '...' || CHR(10) || 'The full question is on the ticket.' END;
+  END question_summary;
+
   PROCEDURE manage_tasks(p_t IN afh_tickets%ROWTYPE, p_to IN VARCHAR2, p_p IN afh_workflow_pkg.t_payload) IS
     l_task_id NUMBER;
   BEGIN
@@ -396,7 +410,7 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
       afh_notification_pkg.raise_event(
         p_event_code => afh_notification_pkg.c_ev_info_request, p_ticket_id => p_t.ticket_id,
         p_target_user_id => p_t.reporter_user_id, p_task_id => l_task_id,
-        p_summary => 'More information requested on ' || p_t.ticket_no);
+        p_summary => question_summary(p_t.ticket_no, p_p.reason));
     END IF;
   END manage_tasks;
 
