@@ -27,7 +27,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
       afh_notification_pkg.c_ev_release,       afh_notification_pkg.c_ev_ready_test,
       afh_notification_pkg.c_ev_test_request,  afh_notification_pkg.c_ev_test_outcome,
       afh_notification_pkg.c_ev_resolution,    afh_notification_pkg.c_ev_closure,
-      afh_notification_pkg.c_ev_reopened,      afh_notification_pkg.c_ev_merge);
+      afh_notification_pkg.c_ev_reopened,      afh_notification_pkg.c_ev_merge,
+      afh_notification_pkg.c_ev_rejection);
   END is_known_event;
 
   FUNCTION event_label(p_event_code IN VARCHAR2) RETURN VARCHAR2 IS
@@ -46,6 +47,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
       WHEN 'TEST_REQUEST'    THEN 'Test requested'
       WHEN 'TEST_OUTCOME'    THEN 'Test outcome recorded'
       WHEN 'RESOLUTION'      THEN 'Resolved'
+      WHEN 'REJECTION'       THEN 'Rejected'
       WHEN 'CLOSURE'         THEN 'Closed'
       WHEN 'REOPENED'        THEN 'Reopened'
       WHEN 'DUPLICATE_MERGE' THEN 'Merged as duplicate'

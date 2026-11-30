@@ -285,7 +285,7 @@ wwv_flow_imp_page.create_page_item(
 ,p_is_required=>true
 ,p_item_sequence=>130
 ,p_item_plug_id=>wwv_flow_imp.id(70300000000002230)
-,p_prompt=>'Resolution'
+,p_prompt=>'Resolution (e-mailed when resolved)'
 ,p_source=>'SELECT resolution FROM afh_tickets WHERE ticket_id = :P100_TICKET_ID'
 ,p_source_type=>'QUERY'
 ,p_display_as=>'NATIVE_TEXTAREA'

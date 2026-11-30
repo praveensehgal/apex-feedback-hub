@@ -1807,7 +1807,7 @@ wwv_flow_imp_page.create_page_item(
 ,p_item_sequence=>80
 ,p_item_plug_id=>wwv_flow_imp.id(70300000000001840)
 ,p_use_cache_before_default=>'NO'
-,p_prompt=>'Resolution'
+,p_prompt=>'Resolution (e-mailed when resolved)'
 ,p_source=>'SELECT resolution FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID'
 ,p_source_type=>'QUERY'
 ,p_display_as=>'NATIVE_TEXTAREA'

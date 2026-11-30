@@ -157,7 +157,7 @@ wwv_flow_imp_page.create_page_item(
 ,p_prompt=>'Event'
 ,p_display_as=>'NATIVE_SELECT_LIST'
 ,p_lov=>'STATIC2:New ticket;NEW_TICKET,Assignment;ASSIGNMENT,Mention;MENTION,Comment;COMMENT,Information request;INFO_REQUEST,Information response;INFO_RESPONSE,Status change;STATUS_CHANGE,Priority change;PRIORITY_CHANGE,Release change;RELEASE_CHANGE,Ready to'
-||' test;READY_TEST,Test request;TEST_REQUEST,Test outcome;TEST_OUTCOME,Resolution;RESOLUTION,Closure;CLOSURE,Reopened;REOPENED,Duplicate merge;DUPLICATE_MERGE'
+||' test;READY_TEST,Test request;TEST_REQUEST,Test outcome;TEST_OUTCOME,Resolution;RESOLUTION,Rejection;REJECTION,Closure;CLOSURE,Reopened;REOPENED,Duplicate merge;DUPLICATE_MERGE'
 ,p_lov_display_null=>'YES'
 ,p_lov_null_text=>'- Select event -'
 ,p_read_only_when=>'P650_TEMPLATE_ID'

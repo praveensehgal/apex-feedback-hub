@@ -209,7 +209,7 @@ CREATE OR REPLACE PACKAGE BODY afh_ui_pkg AS
       l_n := l_n + 1;
       l_icon := CASE n.event_code WHEN 'ASSIGNMENT' THEN 'fa-user-plus' WHEN 'MENTION' THEN 'fa-at' WHEN 'INFO_REQUEST' THEN 'fa-question-circle'
                   WHEN 'INFO_RESPONSE' THEN 'fa-reply' WHEN 'TEST_REQUEST' THEN 'fa-flask' WHEN 'TEST_OUTCOME' THEN 'fa-check-square-o'
-                  WHEN 'RESOLUTION' THEN 'fa-check-circle' WHEN 'REOPENED' THEN 'fa-undo' WHEN 'CLOSURE' THEN 'fa-lock' WHEN 'COMMENT' THEN 'fa-comment-o'
+                  WHEN 'RESOLUTION' THEN 'fa-check-circle' WHEN 'REJECTION' THEN 'fa-times-circle' WHEN 'REOPENED' THEN 'fa-undo' WHEN 'CLOSURE' THEN 'fa-lock' WHEN 'COMMENT' THEN 'fa-comment-o'
                   WHEN 'DUPLICATE_MERGE' THEN 'fa-compress' ELSE 'fa-bell-o' END;
       put(l, '<li class="afh-notif' || CASE WHEN n.is_read_yn = 'N' THEN ' afh-notif--unread' ELSE ' afh-notif--read' END || '">'
            || '<span class="afh-notif-icon"><span class="fa ' || l_icon || '" aria-hidden="true"></span></span>'

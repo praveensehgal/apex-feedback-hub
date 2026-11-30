@@ -68,6 +68,7 @@ BEGIN
   seed_event('TEST_REQUEST',    'Test requested from you',        'You have been asked to test a fix for this ticket.');
   seed_event('TEST_OUTCOME',    'Test outcome recorded',          'A test result was recorded for this ticket.');
   seed_event('RESOLUTION',      'Resolved',                       'This ticket has been resolved.');
+  seed_event('REJECTION',       'Rejected',                       'This ticket was reviewed and will not be addressed.');
   seed_event('CLOSURE',         'Closed',                         'This ticket has been closed.');
   seed_event('REOPENED',        'Reopened',                       'This ticket has been reopened.');
   seed_event('DUPLICATE_MERGE', 'Merged as a duplicate',          'This ticket was merged into another ticket as a duplicate.');

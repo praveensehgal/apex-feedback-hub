@@ -132,8 +132,8 @@ wwv_flow_imp_page.create_page_item(
 ,p_source_type=>'FUNCTION_BODY'
 ,p_source_language=>'PLSQL'
 ,p_display_as=>'NATIVE_RADIOGROUP'
-,p_lov=>'STATIC2:Immediate - every followed event by email and in-app;IMMEDIATE,Important only - assignments, mentions, information and test requests, resolution, reopening;IMPORTANT,Daily digest - direct events now, everything else once a day;DAILY,Weekly di'
-||'gest - direct events now, everything else once a week;WEEKLY,In-app only - no email;IN_APP'
+,p_lov=>'STATIC2:Immediate - every followed event by email and in-app;IMMEDIATE,Important only - assignments, mentions, information and test requests, resolution, rejection, reopening;IMPORTANT,Daily digest - direct events now, everything else once a day;DAIL'
+||'Y,Weekly digest - direct events now, everything else once a week;WEEKLY,In-app only - no email;IN_APP'
 ,p_field_template=>3031561932232085882
 ,p_item_template_options=>'#DEFAULT#'
 ,p_is_persistent=>'N'
@@ -178,8 +178,8 @@ wwv_flow_imp_page.create_page_item(
 '   AND application_id = :P51_APPLICATION_ID'))
 ,p_source_type=>'QUERY'
 ,p_display_as=>'NATIVE_RADIOGROUP'
-,p_lov=>'STATIC2:Immediate - every followed event by email and in-app;IMMEDIATE,Important only - assignments, mentions, information and test requests, resolution, reopening;IMPORTANT,Daily digest - direct events now, everything else once a day;DAILY,Weekly di'
-||'gest - direct events now, everything else once a week;WEEKLY,In-app only - no email;IN_APP'
+,p_lov=>'STATIC2:Immediate - every followed event by email and in-app;IMMEDIATE,Important only - assignments, mentions, information and test requests, resolution, rejection, reopening;IMPORTANT,Daily digest - direct events now, everything else once a day;DAIL'
+||'Y,Weekly digest - direct events now, everything else once a week;WEEKLY,In-app only - no email;IN_APP'
 ,p_lov_display_null=>'YES'
 ,p_lov_null_text=>'Use the global preset'
 ,p_display_when=>'P51_APPLICATION_ID'

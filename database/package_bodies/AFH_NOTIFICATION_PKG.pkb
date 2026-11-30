@@ -14,7 +14,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   FUNCTION is_important_event(p_event_code IN VARCHAR2) RETURN BOOLEAN IS
   BEGIN
     RETURN p_event_code IN (c_ev_assignment, c_ev_mention, c_ev_info_request,
-                            c_ev_test_request, c_ev_resolution, c_ev_reopened);
+                            c_ev_test_request, c_ev_resolution, c_ev_rejection, c_ev_reopened);
   END is_important_event;
 
   FUNCTION is_direct_event(p_event_code IN VARCHAR2) RETURN BOOLEAN IS

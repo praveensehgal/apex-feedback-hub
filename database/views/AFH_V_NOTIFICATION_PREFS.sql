@@ -9,7 +9,7 @@ WITH me AS (
   SELECT ROWNUM AS event_seq, column_value AS event_code
     FROM TABLE(apex_string.split(
       'NEW_TICKET:ASSIGNMENT:MENTION:COMMENT:INFO_REQUEST:INFO_RESPONSE:STATUS_CHANGE:PRIORITY_CHANGE:'
-      || 'RELEASE_CHANGE:READY_TEST:TEST_REQUEST:TEST_OUTCOME:RESOLUTION:CLOSURE:REOPENED:DUPLICATE_MERGE', ':'))
+      || 'RELEASE_CHANGE:READY_TEST:TEST_REQUEST:TEST_OUTCOME:RESOLUTION:REJECTION:CLOSURE:REOPENED:DUPLICATE_MERGE', ':'))
 ), scope AS (
   SELECT 'GLOBAL' AS scope_code, CAST(NULL AS NUMBER) AS application_id, 'All applications' AS application_name, 0 AS scope_seq
     FROM dual
@@ -25,7 +25,7 @@ SELECT me.user_id,
        e.event_seq,
        e.event_code,
        afh_notification_int_pkg.event_label(e.event_code)                         AS event_label,
-       CASE WHEN e.event_code IN ('ASSIGNMENT','MENTION','INFO_REQUEST','TEST_REQUEST','RESOLUTION','REOPENED')
+       CASE WHEN e.event_code IN ('ASSIGNMENT','MENTION','INFO_REQUEST','TEST_REQUEST','RESOLUTION','REJECTION','REOPENED')
             THEN 'Y' ELSE 'N' END                                                 AS is_important_yn,
        CASE WHEN e.event_code IN ('ASSIGNMENT','INFO_REQUEST','TEST_REQUEST','MENTION')
             THEN 'Y' ELSE 'N' END                                                 AS is_direct_yn,

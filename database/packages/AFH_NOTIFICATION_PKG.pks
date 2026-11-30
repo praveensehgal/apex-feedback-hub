@@ -22,6 +22,7 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
   c_ev_closure        CONSTANT VARCHAR2(30) := 'CLOSURE';
   c_ev_reopened       CONSTANT VARCHAR2(30) := 'REOPENED';
   c_ev_merge          CONSTANT VARCHAR2(30) := 'DUPLICATE_MERGE';
+  c_ev_rejection      CONSTANT VARCHAR2(30) := 'REJECTION';
 
   -- Presets (spec §19.1)
   c_preset_immediate CONSTANT VARCHAR2(30) := 'IMMEDIATE';
@@ -30,7 +31,8 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
   c_preset_weekly    CONSTANT VARCHAR2(30) := 'WEEKLY';
   c_preset_in_app    CONSTANT VARCHAR2(30) := 'IN_APP';
 
-  -- "Important" events: ASSIGNMENT, MENTION, INFO_REQUEST, TEST_REQUEST, RESOLUTION, REOPENED.
+  -- "Important" events: ASSIGNMENT, MENTION, INFO_REQUEST, TEST_REQUEST, RESOLUTION, REJECTION,
+  -- REOPENED.
   FUNCTION is_important_event(p_event_code IN VARCHAR2) RETURN BOOLEAN;
   -- "Direct urgent" events for digest presets: ASSIGNMENT, INFO_REQUEST, TEST_REQUEST, MENTION.
   FUNCTION is_direct_event(p_event_code IN VARCHAR2) RETURN BOOLEAN;

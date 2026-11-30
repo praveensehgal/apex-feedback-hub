@@ -1,0 +1,85 @@
+-- =============================================================================
+-- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.69
+-- Product version stays 0.1.1. Run as the product schema (AFH) with SQLcl or SQL*Plus
+-- from this directory:
+--     cd database/upgrades/r1.0.69 && sql afh@<db> @upgrade.sql
+-- Safe on 1.0.66, 1.0.67 and 1.0.68, and safe to run again. Commits at the end.
+-- =============================================================================
+SET DEFINE OFF
+SET VERIFY OFF
+SET FEEDBACK OFF
+SET SERVEROUTPUT ON SIZE UNLIMITED
+SET ECHO OFF
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+WHENEVER OSERROR  EXIT FAILURE ROLLBACK
+
+PROMPT ==== APEX Feedback Hub database changes for Release 1.0.69
+DECLARE
+  l_version afh_install_config.config_value%TYPE;
+  l_cnt     PLS_INTEGER;
+BEGIN
+  SELECT MAX(config_value) INTO l_version FROM afh_install_config WHERE config_key = 'PRODUCT_VERSION';
+  IF l_version IS NULL OR l_version <> '0.1.1' THEN
+    RAISE_APPLICATION_ERROR(-20905, 'AFH-INS-005: this script needs product version 0.1.1; found ' || NVL(l_version, 'none') || '. Nothing was changed.');
+  END IF;
+  -- workflow row added in Release 1.0.65
+  SELECT COUNT(*) INTO l_cnt FROM afh_workflow_transitions
+   WHERE from_status_code = 'ACCEPTED' AND to_status_code = 'RESOLVED';
+  IF l_cnt = 0 THEN
+    RAISE_APPLICATION_ERROR(-20905, 'AFH-INS-005: install Release 1.0.66 first (install.sql). Nothing was changed.');
+  END IF;
+END;
+/
+PROMPT ---- package specification
+@@../../packages/AFH_NOTIFICATION_PKG.pks
+PROMPT ---- view
+@@../../views/AFH_V_NOTIFICATION_PREFS.sql
+PROMPT ---- package bodies
+@@../../package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
+@@../../package_bodies/AFH_NOTIFICATION_PKG.pkb
+@@../../package_bodies/AFH_WORKFLOW_INT_PKG.pkb
+@@../../package_bodies/AFH_UI_PKG.pkb
+PROMPT ---- seed
+@@../../seed/30_workflow.sql
+@@../../seed/40_templates.sql
+COMMIT;
+PROMPT ---- verify
+DECLARE
+  l_invalid PLS_INTEGER;
+  l_msg     VARCHAR2(4000);
+
+  PROCEDURE check_that(p_ok IN BOOLEAN, p_what IN VARCHAR2) IS
+  BEGIN
+    IF NOT p_ok THEN
+      RAISE_APPLICATION_ERROR(-20909, 'AFH-INS-009: ' || p_what);
+    END IF;
+    DBMS_OUTPUT.put_line('ok: ' || p_what);
+  END check_that;
+
+  FUNCTION row_count(p_check IN VARCHAR2) RETURN PLS_INTEGER IS
+    l_cnt PLS_INTEGER;
+  BEGIN
+    IF p_check = 'REJECT_NEW' THEN
+      SELECT COUNT(*) INTO l_cnt FROM afh_workflow_transitions
+       WHERE from_status_code = 'NEW' AND to_status_code = 'REJECTED' AND is_active = 'Y' AND reason_required = 'Y';
+    ELSE
+      SELECT COUNT(*) INTO l_cnt FROM afh_notification_templates WHERE event_code = 'REJECTION';
+    END IF;
+    RETURN l_cnt;
+  END row_count;
+BEGIN
+  DBMS_UTILITY.compile_schema(schema => USER, compile_all => FALSE);
+  SELECT COUNT(*), LISTAGG(object_type || ' ' || object_name, ', ') WITHIN GROUP (ORDER BY object_name)
+    INTO l_invalid, l_msg
+    FROM user_objects
+   WHERE status = 'INVALID' AND object_name LIKE 'AFH%' AND object_name NOT LIKE 'AFH\_TEST\_%' ESCAPE '\';
+  IF l_invalid > 0 THEN
+    RAISE_APPLICATION_ERROR(-20909, 'AFH-INS-009: ' || l_invalid || ' invalid object(s): ' || l_msg);
+  END IF;
+  DBMS_OUTPUT.put_line('ok: 0 invalid AFH objects');
+  check_that(row_count('REJECT_NEW') = 1, 'Reject is offered on New tickets, reason required');
+  check_that(row_count('TEMPLATES') = 2, 'two REJECTION templates');
+  check_that(afh_notification_pkg.is_important_event('REJECTION'), 'rejection is an Important event');
+END;
+/
+PROMPT ==== Release 1.0.69 database changes complete
