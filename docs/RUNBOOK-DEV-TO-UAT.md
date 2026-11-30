@@ -130,7 +130,9 @@ UPDATE afh_install_config SET config_value = '<fallback APP_USER>'
 UPDATE afh_install_config SET config_value = 'N'
  WHERE config_key = 'MAIL_ENABLED';
 UPDATE afh_install_config SET config_value = 'N'
- WHERE config_key = 'ACT_AS_ENABLED';
+ WHERE config_key = 'ACT_AS_PERMITTED';
+UPDATE afh_install_config SET config_value = 'OFF'
+ WHERE config_key = 'ACT_AS_MODE';
 UPDATE afh_install_config SET config_value = 'N'
  WHERE config_key = 'RETENTION_JOB_ARMED';
 COMMIT;
@@ -144,7 +146,8 @@ Check:
 ```sql
 SELECT config_key, config_value FROM afh_install_config
  WHERE config_key IN ('FEEDBACK_APP_ID','BASE_URL','MAIL_FROM','FALLBACK_OWNER_SUBJECT',
-                      'MAIL_ENABLED','ACT_AS_ENABLED','RETENTION_JOB_ARMED')
+                      'MAIL_ENABLED','ACT_AS_PERMITTED','ACT_AS_MODE',
+                      'RETENTION_JOB_ARMED')
  ORDER BY config_key;
 ```
 

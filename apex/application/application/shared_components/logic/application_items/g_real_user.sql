@@ -15,7 +15,7 @@ wwv_flow_imp_shared.create_flow_item(
  p_id=>wwv_flow_imp.id(70300000000001000)
 ,p_name=>'G_REAL_USER'
 ,p_protection_level=>'I'
-,p_item_comment=>'Act as (development aid): the subject that signed in, while the session is switched to another user. Set only by AFH_SECURITY_PKG.act_as; Restricted so a browser can never set it.'
+,p_item_comment=>'Act as: the subject that signed in, while the session is switched to another user. Set only by AFH_SECURITY_PKG.act_as; Restricted so a browser can never set it.'
 ,p_version_scn=>167029828
 );
 wwv_flow_imp.component_end;

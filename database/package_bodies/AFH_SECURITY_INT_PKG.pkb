@@ -7,6 +7,32 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
 
   c_ts_format CONSTANT VARCHAR2(40) := 'YYYY-MM-DD"T"HH24:MI:SS';
 
+  -- =========================================================== act as
+  FUNCTION act_as_mode RETURN VARCHAR2 IS
+    l_mode VARCHAR2(30 CHAR);
+  BEGIN
+    IF afh_security_pkg.config_yn('ACT_AS_PERMITTED', 'N') <> 'Y' THEN
+      RETURN c_act_as_off;
+    END IF;
+    l_mode := SUBSTR(UPPER(TRIM(afh_security_pkg.config_value('ACT_AS_MODE'))), 1, 30);
+    RETURN CASE WHEN l_mode IN (c_act_as_admin, c_act_as_all) THEN l_mode ELSE c_act_as_off END;
+  END act_as_mode;
+
+  -- Value to store for ACT_AS_MODE. While acting, under ALL, anyone could otherwise change it.
+  FUNCTION checked_act_as_mode(p_value IN VARCHAR2) RETURN VARCHAR2 IS
+    l_mode VARCHAR2(4000) := UPPER(TRIM(p_value));
+  BEGIN
+    afh_security_pkg.assert_not_acting('change the Act As mode');
+    IF l_mode IS NULL OR l_mode NOT IN (c_act_as_off, c_act_as_admin, c_act_as_all) THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'ACT_AS_MODE must be OFF, ADMIN or ALL.');
+    END IF;
+    IF l_mode <> c_act_as_off AND afh_security_pkg.config_yn('ACT_AS_PERMITTED', 'N') <> 'Y' THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
+        'Act As is locked on this installation, so it stays OFF.');
+    END IF;
+    RETURN l_mode;
+  END checked_act_as_mode;
+
   -- =========================================================== configuration
   PROCEDURE validate_config_value(p_key IN VARCHAR2, p_data_type IN VARCHAR2, p_value IN VARCHAR2) IS
     l_num NUMBER;
@@ -59,6 +85,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
   PROCEDURE set_config(p_key IN VARCHAR2, p_value IN VARCHAR2) IS
     l_key VARCHAR2(30 CHAR) := UPPER(TRIM(p_key));
     l_row afh_install_config%ROWTYPE;
+    l_value afh_install_config.config_value%TYPE := p_value;
   BEGIN
     afh_security_pkg.assert_admin;
     BEGIN
@@ -70,14 +97,17 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
     IF l_row.is_editable = 'N' THEN
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'Setting ' || l_key || ' cannot be changed.');
     END IF;
-    validate_config_value(l_key, l_row.data_type, p_value);
-    UPDATE afh_install_config SET config_value = p_value WHERE config_id = l_row.config_id;
+    IF l_key = 'ACT_AS_MODE' THEN
+      l_value := checked_act_as_mode(p_value);
+    END IF;
+    validate_config_value(l_key, l_row.data_type, l_value);
+    UPDATE afh_install_config SET config_value = l_value WHERE config_id = l_row.config_id;
     afh_audit_pkg.log_event(
       p_entity_type  => afh_audit_pkg.c_entity_config,
       p_entity_id    => l_row.config_id,
       p_event_code   => 'CONFIG_CHANGED',
       p_before_facts => config_facts(l_key, l_row.config_value, l_row.is_secret),
-      p_after_facts  => config_facts(l_key, p_value, l_row.is_secret),
+      p_after_facts  => config_facts(l_key, l_value, l_row.is_secret),
       p_summary      => 'Setting ' || l_key || ' changed',
       p_is_public    => 'N');
   END set_config;
@@ -126,6 +156,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'Active flag must be Y or N.');
     END IF;
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('activate or deactivate users');
     l_row := lock_user(p_user_id);
     IF l_row.is_active = p_is_active THEN
       RETURN;   -- nothing changes, nothing to audit
@@ -195,6 +226,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
     l_id   NUMBER;
   BEGIN
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('grant roles');
     validate_grant(l_role, p_application_id, p_effective_date, p_expiration_date);
     l_user := lock_user(p_user_id);
     BEGIN
@@ -220,6 +252,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
     l_user afh_users%ROWTYPE;
   BEGIN
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('revoke roles');
     BEGIN
       SELECT * INTO l_row FROM afh_user_roles WHERE user_role_id = p_user_role_id FOR UPDATE;
     EXCEPTION

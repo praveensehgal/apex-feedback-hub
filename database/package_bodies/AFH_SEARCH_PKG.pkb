@@ -111,7 +111,8 @@ CREATE OR REPLACE PACKAGE BODY afh_search_pkg AS
       RETURN NULL;
     END IF;
     l_digits := REGEXP_SUBSTR(TRIM(p_text), '[0-9]+$');
-    RETURN 'FB-' || LPAD(TO_NUMBER(l_digits), 4, '0');
+    l_digits := TO_CHAR(TO_NUMBER(l_digits));
+    RETURN 'FB-' || LPAD(l_digits, GREATEST(4, LENGTH(l_digits)), '0');   -- LPAD to 4 would cut FB-10214 to FB-1021
   END ticket_no_from_text;
 
   FUNCTION type_id_of(p_type_code IN VARCHAR2) RETURN NUMBER IS

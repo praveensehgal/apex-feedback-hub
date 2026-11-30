@@ -59,8 +59,36 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     RETURN SUBSTR(LOWER(TRIM(p_email)), 1, 320);
   END normalize_email;
 
-  -- Raw APP_USER of the trusted session (NULL outside APEX). Under test_mode the
-  -- impersonated subject wins so tests never depend on an APEX session.
+  FUNCTION in_apex_session RETURN BOOLEAN IS
+  BEGIN
+    RETURN SYS_CONTEXT('APEX$SESSION', 'APP_SESSION') IS NOT NULL;
+  END in_apex_session;
+
+  -- Act as, inside an APEX session: canonical subject of the user this Hub session acts as, NULL
+  -- when not acting. APP_USER stays the person who signed in: the session may be shared with the host
+  -- application, whose user must not change. Both items are Restricted (a browser cannot set them),
+  -- and the state only counts for the person who created it (G_REAL_USER = APP_USER).
+  FUNCTION acting_subject RETURN VARCHAR2 IS
+    l_real    VARCHAR2(255 CHAR);
+    l_user_id NUMBER;
+    l_subject afh_users.subject_canonical%TYPE;
+  BEGIN
+    IF NOT in_apex_session THEN
+      RETURN NULL;
+    END IF;
+    l_real := canonical_subject(v('G_REAL_USER'));
+    IF l_real IS NULL OR l_real <> NVL(canonical_subject(SYS_CONTEXT('APEX$SESSION', 'APP_USER')), '-') THEN
+      RETURN NULL;
+    END IF;
+    l_user_id := TO_NUMBER(v('G_CURRENT_USER_ID') DEFAULT NULL ON CONVERSION ERROR);
+    SELECT MAX(u.subject_canonical) INTO l_subject
+      FROM afh_users u
+     WHERE u.user_id = l_user_id AND u.is_active = 'Y';
+    RETURN l_subject;
+  END acting_subject;
+
+  -- Subject of the trusted session: APP_USER, or the user it acts as (NULL outside APEX). Under
+  -- test_mode the impersonated subject wins so tests never depend on an APEX session.
   FUNCTION raw_session_subject RETURN VARCHAR2 IS
   BEGIN
     $IF afh_compile_flags.test_mode $THEN
@@ -68,7 +96,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
       RETURN g_test_subject;
     END IF;
     $END
-    RETURN SYS_CONTEXT('APEX$SESSION', 'APP_USER');
+    RETURN NVL(acting_subject, SYS_CONTEXT('APEX$SESSION', 'APP_USER'));
   END raw_session_subject;
 
   FUNCTION current_subject RETURN VARCHAR2 IS
@@ -826,14 +854,9 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
       src => UTL_I18N.string_to_raw(p_text, 'AL32UTF8'), typ => DBMS_CRYPTO.hash_sh256)));
   END sha256_hex;
 
-  -- =========================================================== act as (development aid)
-  -- The real subject lives in application item G_REAL_USER inside an APEX session (protection
-  -- level Restricted, so a browser cannot set it) and in g_real_subject under test_mode.
-  FUNCTION in_apex_session RETURN BOOLEAN IS
-  BEGIN
-    RETURN SYS_CONTEXT('APEX$SESSION', 'APP_SESSION') IS NOT NULL;
-  END in_apex_session;
-
+  -- =========================================================== act as
+  -- The real subject lives in application item G_REAL_USER and the acted-as user in
+  -- G_CURRENT_USER_ID; under test_mode in g_real_subject and g_test_subject.
   FUNCTION stored_real_subject RETURN VARCHAR2 IS
   BEGIN
     $IF afh_compile_flags.test_mode $THEN
@@ -841,35 +864,19 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
       RETURN g_real_subject;
     END IF;
     $END
-    IF in_apex_session THEN
+    IF acting_subject IS NOT NULL THEN
       RETURN canonical_subject(v('G_REAL_USER'));
     END IF;
     RETURN NULL;
   END stored_real_subject;
 
-  PROCEDURE store_real_subject(p_subject IN VARCHAR2) IS
+  -- Continue as p_subject. p_real is the person who signed in, NULL when going back to them.
+  PROCEDURE switch_subject(p_subject IN VARCHAR2, p_user_id IN NUMBER, p_real IN VARCHAR2) IS
   BEGIN
     $IF afh_compile_flags.test_mode $THEN
     IF g_test_subject IS NOT NULL THEN
-      g_real_subject := p_subject;
-      RETURN;
-    END IF;
-    $END
-    IF in_apex_session THEN
-      apex_util.set_session_state('G_REAL_USER', p_subject);
-    END IF;
-  END store_real_subject;
-
-  -- Continue the session as p_subject (a canonical subject). In APEX this is
-  -- apex_custom_auth.post_login, which registers the session for the new user, runs the
-  -- application's after-login process and redirects to page 1 (apex_custom_auth.set_user only
-  -- changes the current request, verified 2026-09-05). Under test_mode it is the impersonation
-  -- hook, so the same code path is unit-testable.
-  PROCEDURE switch_session_subject(p_subject IN VARCHAR2, p_user_id IN NUMBER) IS
-  BEGIN
-    $IF afh_compile_flags.test_mode $THEN
-    IF NOT in_apex_session THEN
       g_test_subject := canonical_subject(p_subject);
+      g_real_subject := p_real;
       RETURN;
     END IF;
     $END
@@ -877,16 +884,31 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
       raise_error(c_err_auth_001, 'Sign in to continue.');
     END IF;
     apex_util.set_session_state('G_CURRENT_USER_ID', TO_CHAR(p_user_id));
-    apex_custom_auth.post_login(
-      p_uname         => p_subject,
-      p_session_id    => v('APP_SESSION'),
-      p_app_page      => v('APP_ID') || ':1',
-      p_preserve_case => TRUE);
-  END switch_session_subject;
+    apex_util.set_session_state('G_REAL_USER', p_real);
+  END switch_subject;
+
+  -- Roles are cached per session, so the caches go, and page 1 renders as the new user.
+  PROCEDURE restart_page IS
+  BEGIN
+    $IF afh_compile_flags.test_mode $THEN
+    IF g_test_subject IS NOT NULL THEN
+      RETURN;
+    END IF;
+    $END
+    apex_authorization.reset_cache;
+    apex_util.redirect_url('f?p=' || v('APP_ID') || ':1:' || v('APP_SESSION'));
+  END restart_page;
 
   FUNCTION act_as_allowed RETURN BOOLEAN IS
+    l_mode VARCHAR2(30 CHAR) := afh_security_int_pkg.act_as_mode;
+    l_real NUMBER;
   BEGIN
-    RETURN config_yn('ACT_AS_ENABLED') = 'Y' AND is_authenticated;
+    IF l_mode = afh_security_int_pkg.c_act_as_off OR NOT is_authenticated THEN
+      RETURN FALSE;
+    END IF;
+    l_real := user_id_of(real_subject);
+    RETURN is_active_user(l_real)
+       AND (l_mode = afh_security_int_pkg.c_act_as_all OR has_grant(l_real, c_role_admin, NULL, FALSE));
   END act_as_allowed;
 
   FUNCTION act_as_allowed_yn RETURN VARCHAR2 IS
@@ -904,13 +926,38 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     RETURN yn(stored_real_subject IS NOT NULL);
   END is_acting_yn;
 
+  PROCEDURE assert_not_acting(p_action IN VARCHAR2) IS
+  BEGIN
+    IF stored_real_subject IS NOT NULL THEN
+      raise_error(c_err_auth_002, 'You cannot ' || p_action || ' while acting as another user. Revert first.');
+    END IF;
+  END assert_not_acting;
+
+  PROCEDURE log_act_as(p_event_code IN VARCHAR2, p_entity_id IN NUMBER, p_real IN VARCHAR2, p_real_id IN NUMBER,
+                       p_acting IN VARCHAR2, p_acting_id IN NUMBER, p_verb IN VARCHAR2) IS
+  BEGIN
+    afh_audit_pkg.log_event(
+      p_entity_type => afh_audit_pkg.c_entity_user,
+      p_entity_id   => p_entity_id,
+      p_event_code  => p_event_code,
+      p_after_facts => afh_audit_pkg.json_obj(
+        apex_t_varchar2('real_subject', 'real_user_id', 'acting_subject', 'acting_user_id', 'mode'),
+        apex_t_varchar2(p_real, TO_CHAR(p_real_id), p_acting, TO_CHAR(p_acting_id), afh_security_int_pkg.act_as_mode)),
+      p_summary     => p_real || p_verb || p_acting,
+      p_is_public   => 'N');
+  END log_act_as;
+
   PROCEDURE act_as(p_user_id IN NUMBER) IS
     l_target  afh_users%ROWTYPE;
     l_real    VARCHAR2(255 CHAR);
     l_real_id NUMBER;
   BEGIN
     require_identity;
+    l_real := real_subject;
     IF NOT act_as_allowed THEN
+      afh_audit_pkg.log_denial(afh_audit_pkg.c_entity_user, p_user_id, NULL,
+        'Act As refused: ' || l_real || ' asked for user id ' || p_user_id
+        || ', mode ' || afh_security_int_pkg.act_as_mode);
       deny('act as another user');
     END IF;
     BEGIN
@@ -922,26 +969,16 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     IF l_target.is_active <> 'Y' THEN
       raise_error(c_err_val_001, 'The user is inactive.');
     END IF;
-    -- Always switch from the real person, so the audit actor is who signed in.
-    l_real    := real_subject;
     l_real_id := user_id_of(l_real);
+    -- Always switch from the real person, so the audit actor is who signed in.
     IF stored_real_subject IS NOT NULL THEN
-      switch_session_subject(l_real, l_real_id);
-      store_real_subject(NULL);
+      switch_subject(l_real, l_real_id, NULL);
     END IF;
-    afh_audit_pkg.log_event(
-      p_entity_type => afh_audit_pkg.c_entity_user,
-      p_entity_id   => p_user_id,
-      p_event_code  => 'ACT_AS_START',
-      p_after_facts => afh_audit_pkg.json_obj(
-        apex_t_varchar2('real_subject', 'real_user_id', 'acting_subject', 'acting_user_id'),
-        apex_t_varchar2(l_real, TO_CHAR(l_real_id), l_target.subject_canonical, TO_CHAR(p_user_id))),
-      p_summary     => l_real || ' is acting as ' || l_target.subject_canonical,
-      p_is_public   => 'N');
-    store_real_subject(l_real);
-    -- The canonical subject, not the display one: demo users keep their login key while
-    -- subject_display carries a friendly name, and current_user_id resolves by canonical.
-    switch_session_subject(l_target.subject_canonical, p_user_id);
+    log_act_as('ACT_AS_START', p_user_id, l_real, l_real_id, l_target.subject_canonical, p_user_id, ' is acting as ');
+    IF p_user_id <> l_real_id THEN
+      switch_subject(l_target.subject_canonical, p_user_id, l_real);
+    END IF;
+    restart_page;
   END act_as;
 
   PROCEDURE act_as_revert IS
@@ -956,17 +993,9 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     l_acting    := canonical_subject(raw_session_subject);
     l_acting_id := user_id_of(l_acting);
     l_real_id   := user_id_of(l_real);
-    switch_session_subject(l_real, l_real_id);
-    store_real_subject(NULL);
-    afh_audit_pkg.log_event(
-      p_entity_type => afh_audit_pkg.c_entity_user,
-      p_entity_id   => NVL(l_acting_id, l_real_id),
-      p_event_code  => 'ACT_AS_END',
-      p_after_facts => afh_audit_pkg.json_obj(
-        apex_t_varchar2('real_subject', 'real_user_id', 'acting_subject', 'acting_user_id'),
-        apex_t_varchar2(l_real, TO_CHAR(l_real_id), l_acting, TO_CHAR(l_acting_id))),
-      p_summary     => l_real || ' stopped acting as ' || l_acting,
-      p_is_public   => 'N');
+    switch_subject(l_real, l_real_id, NULL);
+    log_act_as('ACT_AS_END', NVL(l_acting_id, l_real_id), l_real, l_real_id, l_acting, l_acting_id, ' stopped acting as ');
+    restart_page;
   END act_as_revert;
 
   -- =========================================================== test hook

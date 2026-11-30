@@ -96,11 +96,12 @@ page 11 *Open Ticket*, so `BASE_URL` and `FEEDBACK_APP_ID` must both be set.
 | `ATTACH_MAX_FILE_BYTES` | NUMBER | `26214400` | Largest single attachment (25 MB) |
 | `ATTACH_MAX_TICKET_BYTES` | NUMBER | `104857600` | Largest total attachment size per ticket (100 MB) |
 
-## Development aids
+## Act As
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `ACT_AS_ENABLED` | YN | `N` | Lets any signed-in user act as another user from the navigation bar. **Development only. Must stay `N` on a customer installation.** Not editable from the UI; a development instance flips it by SQL |
+| `ACT_AS_MODE` | TEXT | `OFF` | `OFF`, `ADMIN` (administrators only) or `ALL` (every signed-in user). An administrator sets it on page 60. Stays `OFF` while the lock below is `N` |
+| `ACT_AS_PERMITTED` | YN | `N` | Lock. **Keep `N` in production.** Not editable from the UI; a test environment sets `Y` by SQL. *Per tier* |
 
 ## Scheduler jobs
 

@@ -270,9 +270,44 @@ change writes its audit row in the same transaction as the change.
 
 ### What is "Act As"?
 
-A development aid that lets any signed-in user act as another user from the navigation bar. It
-is controlled by `ACT_AS_ENABLED`, which must stay `N` on every customer installation. The
-installer seeds `N`, and the setting can't be changed from the UI.
+It lets a signed-in person use the Hub as another user, to see what a submitter, tester, developer
+or owner sees. **Act as** in the navigation bar lists the active users with their roles. While
+acting, it reads *Acting as <name>* and offers **Revert**.
+
+Two settings control it:
+
+| Setting | Values | Who changes it |
+|---|---|---|
+| `ACT_AS_MODE` | `OFF` (default), `ADMIN` (administrators only), `ALL` (every signed-in user) | An administrator, on Configuration (page 60) |
+| `ACT_AS_PERMITTED` | `N` (default): the mode stays `OFF`. `Y`: administrators may switch it on | A DBA, by SQL. Keep `N` in production |
+
+To unlock a test environment, as the Hub schema:
+
+```sql
+UPDATE afh_install_config SET config_value = 'Y' WHERE config_key = 'ACT_AS_PERMITTED';
+COMMIT;
+```
+
+Under `ALL`, any user can act as an administrator, so use it only where that is acceptable. Setting
+the mode to `OFF` removes the list at once. Someone already acting keeps acting until they revert or
+their session ends.
+
+### Does Act As change my user in the host application?
+
+No. Only the Hub treats you as the other user, even when both share one APEX session.
+
+### What is recorded when someone acts as another user?
+
+Every switch and revert is an audit event (`ACT_AS_START`, `ACT_AS_END`) under the real person, and a
+refused attempt is logged as a denial. What is done while acting (tickets, comments, status changes)
+names the acted-as user as reporter, author or actor. The created-by and updated-by columns keep the
+real person.
+
+### What can't be done while acting?
+
+Changing the Act As mode, granting or revoking roles, activating or deactivating users, and changing
+application registrations or secrets. Revert first. These would otherwise outlive Act As. A
+signed-envelope launch is also refused while acting, because its signed user is the real person.
 
 ---
 

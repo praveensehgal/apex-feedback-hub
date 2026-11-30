@@ -2,6 +2,8 @@
 -- data_type, is_secret and is_editable but NEVER touches config_value, so a
 -- customer's settings survive upgrades. Empty strings are stored as NULL.
 DECLARE
+  l_legacy afh_install_config.config_value%TYPE;
+
   PROCEDURE put(
     p_key         IN VARCHAR2,
     p_value       IN VARCHAR2,
@@ -64,9 +66,14 @@ BEGIN
   -- Operations
   put('RETENTION_JOB_ARMED', 'N',                 'YN',    'Retention job executes deletions only when Y; otherwise it previews');
   put('IDENTITY_DEFAULT_MODE', 'SHARED_SESSION',  'TEXT',  'Identity provider for newly registered applications: SHARED_SESSION or SIGNED_ENVELOPE');
-  -- Development aid: never Y on a customer installation. Not editable from the admin UI; a
-  -- development instance flips it with SQL. See docs/decisions/010-act-as-development-aid.md.
-  put('ACT_AS_ENABLED',      'N',                 'YN',    'Development only: any signed-in user may act as another user from the navigation bar', 'N', 'N');
+  -- Act As (decision 017). The lock is changed by SQL only and stays N in production; an
+  -- administrator sets the mode on page 60. ACT_AS_ENABLED (before 1.0.70) is carried over once.
+  SELECT MAX(config_value) INTO l_legacy FROM afh_install_config WHERE config_key = 'ACT_AS_ENABLED';
+  put('ACT_AS_PERMITTED', CASE WHEN l_legacy = 'Y' THEN 'Y' ELSE 'N' END, 'YN',
+      'Act As lock: administrators may switch Act As on only while Y. Changed by SQL; keep N in production', 'N', 'N');
+  put('ACT_AS_MODE', CASE WHEN l_legacy = 'Y' THEN 'ALL' ELSE 'OFF' END, 'TEXT',
+      'Act As: OFF, ADMIN (administrators only) or ALL (every signed-in user)');
+  DELETE FROM afh_install_config WHERE config_key = 'ACT_AS_ENABLED';
   -- Licensing hook (no-op in this release)
   put('LICENSE_KEY',         NULL,                'TEXT',  'License key; validated by a future release, ignored today', 'Y', 'Y');
 END;

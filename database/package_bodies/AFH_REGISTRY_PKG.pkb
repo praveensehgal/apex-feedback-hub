@@ -104,6 +104,7 @@ CREATE OR REPLACE PACKAGE BODY afh_registry_pkg AS
     l_row    afh_applications%ROWTYPE;
   BEGIN
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('register applications');
     afh_registry_int_pkg.assert_code(l_key, 'Application key');
     assert_identity_mode(l_mode);
     afh_registry_int_pkg.assert_not_null(TO_CHAR(p_apex_app_id), 'APEX application ID');
@@ -140,6 +141,7 @@ CREATE OR REPLACE PACKAGE BODY afh_registry_pkg AS
     l_mode afh_applications.identity_mode%TYPE := UPPER(TRIM(p_identity_mode));
   BEGIN
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('change application registrations');
     l_old := afh_registry_int_pkg.app_row(p_application_id, 'Y');
     assert_identity_mode(l_mode);
     afh_registry_int_pkg.assert_not_null(p_display_name, 'Display name');
@@ -178,6 +180,7 @@ CREATE OR REPLACE PACKAGE BODY afh_registry_pkg AS
     l_secret RAW(32);
   BEGIN
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('rotate secrets');
     l_row := afh_registry_int_pkg.app_row(p_application_id, 'Y');
     l_secret := afh_security_pkg.new_secret;
     UPDATE afh_applications SET shared_secret = l_secret WHERE application_id = p_application_id;

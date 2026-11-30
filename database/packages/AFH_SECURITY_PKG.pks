@@ -168,19 +168,20 @@ CREATE OR REPLACE PACKAGE afh_security_pkg AUTHID DEFINER AS
   FUNCTION sha256_hex(p_blob IN BLOB) RETURN VARCHAR2;
   FUNCTION sha256_hex(p_text IN VARCHAR2) RETURN VARCHAR2;
 
-  -- ----------------------------------------------------------------- act as (development aid)
-  -- Lets the signed-in session continue as another user, so a developer can test the product
-  -- as a submitter, tester, developer, owner or administrator. Available only while the install
-  -- setting ACT_AS_ENABLED is Y: seeded N, not editable from the admin UI, flipped by SQL on a
-  -- development instance and never on a customer installation. Any signed-in user may switch
-  -- (decision 010). The real subject is kept for the session (application item G_REAL_USER, or a
-  -- package variable under test_mode) and every switch and revert is audited against it.
+  -- ----------------------------------------------------------------- act as
+  -- Lets the signed-in session continue as another user inside the Hub, to see the product as a
+  -- submitter, tester, developer, owner or administrator (decision 017). Two settings decide:
+  --   ACT_AS_PERMITTED  installation lock, seeded N, changed by SQL only. Keep N in production.
+  --   ACT_AS_MODE       OFF, ADMIN (real administrators) or ALL; an administrator sets it on page 60.
+  -- The host application's user never changes. Every switch, revert and refusal is audited under the
+  -- real person. Revert works in every mode.
   FUNCTION  act_as_allowed RETURN BOOLEAN;
   FUNCTION  act_as_allowed_yn RETURN VARCHAR2;
   FUNCTION  real_subject RETURN VARCHAR2;          -- canonical subject that signed in (the acting one when not switched)
   FUNCTION  is_acting_yn RETURN VARCHAR2;          -- 'Y' while the session is switched to another user
   PROCEDURE act_as(p_user_id IN NUMBER);           -- AFH-AUTH-002 when not allowed, AFH-VAL-001 for an unknown or inactive user
   PROCEDURE act_as_revert;                         -- idempotent
+  PROCEDURE assert_not_acting(p_action IN VARCHAR2);  -- AFH-AUTH-002 while acting: blocks changes that would outlive Revert
 
   -- ----------------------------------------------------------------- test hook (compiled only under test_mode)
   $IF afh_compile_flags.test_mode $THEN

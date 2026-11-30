@@ -7,6 +7,13 @@ CREATE OR REPLACE PACKAGE afh_security_int_pkg AUTHID DEFINER AS
   -- here. Every routine asserts AFH_ADMIN and writes one audit event.
   -- ---------------------------------------------------------------------------
 
+  -- Act As modes (decision 017). act_as_mode is OFF unless ACT_AS_PERMITTED is Y and ACT_AS_MODE
+  -- holds ADMIN or ALL; anything else counts as OFF.
+  c_act_as_off   CONSTANT VARCHAR2(30) := 'OFF';
+  c_act_as_admin CONSTANT VARCHAR2(30) := 'ADMIN';
+  c_act_as_all   CONSTANT VARCHAR2(30) := 'ALL';
+  FUNCTION act_as_mode RETURN VARCHAR2;
+
   -- Admin only; audits CONFIG_CHANGED with before/after (secret keys redacted).
   -- Errors: AFH-AUTH-002, AFH-VAL-001 (unknown key, not editable, bad value for data_type).
   PROCEDURE set_config(p_key IN VARCHAR2, p_value IN VARCHAR2);

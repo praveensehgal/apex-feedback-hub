@@ -1,9 +1,9 @@
 -- =============================================================================
--- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.69
+-- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.70
 -- Product version stays 0.1.1. Run as the product schema (AFH) with SQLcl or SQL*Plus
 -- from this directory:
---     cd database/upgrades/r1.0.69 && sql afh@<db> @upgrade.sql
--- Safe on 1.0.66, 1.0.67 and 1.0.68, and safe to run again. Commits at the end.
+--     cd database/upgrades/r1.0.70 && sql afh@<db> @upgrade.sql
+-- Safe on 1.0.66 to 1.0.69, and safe to run again. Commits at the end.
 -- =============================================================================
 SET DEFINE OFF
 SET VERIFY OFF
@@ -13,7 +13,7 @@ SET ECHO OFF
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 WHENEVER OSERROR  EXIT FAILURE ROLLBACK
 
-PROMPT ==== APEX Feedback Hub database changes for Release 1.0.69
+PROMPT ==== APEX Feedback Hub database changes for Release 1.0.70
 DECLARE
   l_version afh_install_config.config_value%TYPE;
   l_cnt     PLS_INTEGER;
@@ -30,16 +30,24 @@ BEGIN
   END IF;
 END;
 /
-PROMPT ---- package specification
+PROMPT ---- package specifications
+@@../../packages/AFH_SECURITY_PKG.pks
+@@../../packages/AFH_SECURITY_INT_PKG.pks
 @@../../packages/AFH_NOTIFICATION_PKG.pks
-PROMPT ---- view
+PROMPT ---- views
+@@../../views/AFH_V_NAV_ENTRIES.sql
 @@../../views/AFH_V_NOTIFICATION_PREFS.sql
 PROMPT ---- package bodies
+@@../../package_bodies/AFH_SECURITY_INT_PKG.pkb
+@@../../package_bodies/AFH_SECURITY_PKG.pkb
+@@../../package_bodies/AFH_REGISTRY_PKG.pkb
+@@../../package_bodies/AFH_SEARCH_PKG.pkb
 @@../../package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
 @@../../package_bodies/AFH_NOTIFICATION_PKG.pkb
 @@../../package_bodies/AFH_WORKFLOW_INT_PKG.pkb
 @@../../package_bodies/AFH_UI_PKG.pkb
 PROMPT ---- seed
+@@../../seed/10_config.sql
 @@../../seed/30_workflow.sql
 @@../../seed/40_templates.sql
 COMMIT;
@@ -80,6 +88,8 @@ BEGIN
   check_that(row_count('REJECT_NEW') = 1, 'Reject is offered on New tickets, reason required');
   check_that(row_count('TEMPLATES') = 2, 'two REJECTION templates');
   check_that(afh_notification_pkg.is_important_event('REJECTION'), 'rejection is an Important event');
+  DBMS_OUTPUT.put_line('ok: Act As mode ' || afh_security_int_pkg.act_as_mode
+    || ', lock ' || CASE WHEN afh_security_pkg.config_yn('ACT_AS_PERMITTED', 'N') = 'Y' THEN 'open' ELSE 'closed' END);
 END;
 /
-PROMPT ==== Release 1.0.69 database changes complete
+PROMPT ==== Release 1.0.70 database changes complete

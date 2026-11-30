@@ -18,9 +18,9 @@ wwv_flow_imp_shared.create_flow_process(
 ,p_process_type=>'NATIVE_PLSQL'
 ,p_process_name=>'ACT_AS_SWITCH'
 ,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
-'-- Act as (development aid). The navigation bar fires ACT_AS_U<user_id> or ACT_AS_REVERT;',
-'-- the package enforces ACT_AS_ENABLED, audits the switch against the real user and',
-'-- re-registers the session through apex_custom_auth.post_login, which redirects to page 1.',
+'-- Act as. The navigation bar fires ACT_AS_U<user_id> or ACT_AS_REVERT;',
+'-- the package enforces ACT_AS_PERMITTED and ACT_AS_MODE, audits the switch against the real user,',
+'-- keeps the switch inside the Hub (APP_USER does not change) and redirects to page 1.',
 'BEGIN',
 '  IF :REQUEST = ''ACT_AS_REVERT'' THEN',
 '    afh_security_pkg.act_as_revert;',
@@ -35,7 +35,7 @@ wwv_flow_imp_shared.create_flow_process(
 ,p_process_when=>'RETURN :REQUEST LIKE ''ACT_AS%'';'
 ,p_process_when_type=>'FUNCTION_BODY'
 ,p_process_when2=>'PLSQL'
-,p_process_comment=>'Development aid, see docs/decisions/010-act-as-development-aid.md. Inert unless AFH_INSTALL_CONFIG.ACT_AS_ENABLED = Y.'
+,p_process_comment=>'Act as, see docs/decisions/017-act-as-mode-and-lock.md. Inert while the mode is OFF.'
 ,p_version_scn=>167029825
 );
 wwv_flow_imp.component_end;
