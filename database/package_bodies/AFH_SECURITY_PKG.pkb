@@ -64,22 +64,59 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     RETURN SYS_CONTEXT('APEX$SESSION', 'APP_SESSION') IS NOT NULL;
   END in_apex_session;
 
-  -- Act as, inside an APEX session: canonical subject of the user this Hub session acts as, NULL
-  -- when not acting. APP_USER stays the person who signed in: the session may be shared with the host
-  -- application, whose user must not change. Both items are Restricted (a browser cannot set them),
-  -- and the state only counts for the person who created it (G_REAL_USER = APP_USER).
-  FUNCTION acting_subject RETURN VARCHAR2 IS
-    l_real    VARCHAR2(255 CHAR);
-    l_user_id NUMBER;
-    l_subject afh_users.subject_canonical%TYPE;
+  -- Forward declaration: role primitives, defined below.
+  FUNCTION has_grant(
+    p_user_id        IN NUMBER,
+    p_role_code      IN VARCHAR2,
+    p_application_id IN NUMBER,
+    p_any_app        IN BOOLEAN) RETURN BOOLEAN;
+
+  -- Act as. The person who signed in, while this Hub session holds a switch; NULL otherwise. The
+  -- item is Restricted (a browser cannot set it) and only counts for the person who created it.
+  FUNCTION switch_owner RETURN VARCHAR2 IS
+    l_real VARCHAR2(255 CHAR);
   BEGIN
+    $IF afh_compile_flags.test_mode $THEN
+    IF g_test_subject IS NOT NULL THEN
+      RETURN g_real_subject;
+    END IF;
+    $END
     IF NOT in_apex_session THEN
       RETURN NULL;
     END IF;
     l_real := canonical_subject(v('G_REAL_USER'));
-    IF l_real IS NULL OR l_real <> NVL(canonical_subject(SYS_CONTEXT('APEX$SESSION', 'APP_USER')), '-') THEN
+    RETURN CASE WHEN l_real = canonical_subject(SYS_CONTEXT('APEX$SESSION', 'APP_USER')) THEN l_real END;
+  END switch_owner;
+
+  -- TRUE while the mode lets this person act: they are active and, under ADMIN, an administrator.
+  -- Checked on every evaluation, so a switch ends the moment its owner loses the right to it.
+  FUNCTION may_act(p_real IN VARCHAR2) RETURN BOOLEAN IS
+    l_mode VARCHAR2(30 CHAR) := afh_security_int_pkg.act_as_mode;
+    l_id   NUMBER;
+  BEGIN
+    IF l_mode = afh_security_int_pkg.c_act_as_off THEN
+      RETURN FALSE;
+    END IF;
+    SELECT MAX(u.user_id) INTO l_id FROM afh_users u WHERE u.subject_canonical = p_real AND u.is_active = 'Y';
+    RETURN l_id IS NOT NULL
+       AND (l_mode = afh_security_int_pkg.c_act_as_all OR has_grant(l_id, c_role_admin, NULL, FALSE));
+  END may_act;
+
+  -- Canonical subject of the user this session acts as, NULL when not acting. APP_USER stays the
+  -- person who signed in: the session may be shared with the host, whose user must not change.
+  FUNCTION acting_subject RETURN VARCHAR2 IS
+    l_real    VARCHAR2(255 CHAR) := switch_owner;
+    l_user_id NUMBER;
+    l_subject afh_users.subject_canonical%TYPE;
+  BEGIN
+    IF l_real IS NULL OR NOT may_act(l_real) THEN
       RETURN NULL;
     END IF;
+    $IF afh_compile_flags.test_mode $THEN
+    IF g_test_subject IS NOT NULL THEN
+      RETURN g_test_subject;
+    END IF;
+    $END
     l_user_id := TO_NUMBER(v('G_CURRENT_USER_ID') DEFAULT NULL ON CONVERSION ERROR);
     SELECT MAX(u.subject_canonical) INTO l_subject
       FROM afh_users u
@@ -87,13 +124,13 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     RETURN l_subject;
   END acting_subject;
 
-  -- Subject of the trusted session: APP_USER, or the user it acts as (NULL outside APEX). Under
+  -- Subject of the trusted session: the user it acts as, or APP_USER (NULL outside APEX). Under
   -- test_mode the impersonated subject wins so tests never depend on an APEX session.
   FUNCTION raw_session_subject RETURN VARCHAR2 IS
   BEGIN
     $IF afh_compile_flags.test_mode $THEN
     IF g_test_subject IS NOT NULL THEN
-      RETURN g_test_subject;
+      RETURN COALESCE(acting_subject, g_real_subject, g_test_subject);
     END IF;
     $END
     RETURN NVL(acting_subject, SYS_CONTEXT('APEX$SESSION', 'APP_USER'));
@@ -857,17 +894,10 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
   -- =========================================================== act as
   -- The real subject lives in application item G_REAL_USER and the acted-as user in
   -- G_CURRENT_USER_ID; under test_mode in g_real_subject and g_test_subject.
+  -- The real person while a switch counts; NULL when not acting.
   FUNCTION stored_real_subject RETURN VARCHAR2 IS
   BEGIN
-    $IF afh_compile_flags.test_mode $THEN
-    IF g_test_subject IS NOT NULL THEN
-      RETURN g_real_subject;
-    END IF;
-    $END
-    IF acting_subject IS NOT NULL THEN
-      RETURN canonical_subject(v('G_REAL_USER'));
-    END IF;
-    RETURN NULL;
+    RETURN CASE WHEN acting_subject IS NOT NULL THEN switch_owner END;
   END stored_real_subject;
 
   -- Continue as p_subject. p_real is the person who signed in, NULL when going back to them.
@@ -900,15 +930,8 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
   END restart_page;
 
   FUNCTION act_as_allowed RETURN BOOLEAN IS
-    l_mode VARCHAR2(30 CHAR) := afh_security_int_pkg.act_as_mode;
-    l_real NUMBER;
   BEGIN
-    IF l_mode = afh_security_int_pkg.c_act_as_off OR NOT is_authenticated THEN
-      RETURN FALSE;
-    END IF;
-    l_real := user_id_of(real_subject);
-    RETURN is_active_user(l_real)
-       AND (l_mode = afh_security_int_pkg.c_act_as_all OR has_grant(l_real, c_role_admin, NULL, FALSE));
+    RETURN is_authenticated AND may_act(real_subject);
   END act_as_allowed;
 
   FUNCTION act_as_allowed_yn RETURN VARCHAR2 IS
@@ -925,6 +948,11 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
   BEGIN
     RETURN yn(stored_real_subject IS NOT NULL);
   END is_acting_yn;
+
+  FUNCTION has_switch_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN yn(switch_owner IS NOT NULL);
+  END has_switch_yn;
 
   PROCEDURE assert_not_acting(p_action IN VARCHAR2) IS
   BEGIN
@@ -971,7 +999,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     END IF;
     l_real_id := user_id_of(l_real);
     -- Always switch from the real person, so the audit actor is who signed in.
-    IF stored_real_subject IS NOT NULL THEN
+    IF switch_owner IS NOT NULL THEN
       switch_subject(l_real, l_real_id, NULL);
     END IF;
     log_act_as('ACT_AS_START', p_user_id, l_real, l_real_id, l_target.subject_canonical, p_user_id, ' is acting as ');
@@ -982,7 +1010,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
   END act_as;
 
   PROCEDURE act_as_revert IS
-    l_real      VARCHAR2(255 CHAR) := stored_real_subject;
+    l_real      VARCHAR2(255 CHAR) := switch_owner;   -- also a switch that no longer counts
     l_acting    VARCHAR2(255 CHAR);
     l_acting_id NUMBER;
     l_real_id   NUMBER;

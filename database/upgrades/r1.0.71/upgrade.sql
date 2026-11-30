@@ -1,9 +1,9 @@
 -- =============================================================================
--- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.70
+-- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.71
 -- Product version stays 0.1.1. Run as the product schema (AFH) with SQLcl or SQL*Plus
 -- from this directory:
---     cd database/upgrades/r1.0.70 && sql afh@<db> @upgrade.sql
--- Safe on 1.0.66 to 1.0.69, and safe to run again. Commits at the end.
+--     cd database/upgrades/r1.0.71 && sql afh@<db> @upgrade.sql
+-- Safe on 1.0.66 to 1.0.70, and safe to run again. Commits at the end.
 -- =============================================================================
 SET DEFINE OFF
 SET VERIFY OFF
@@ -13,7 +13,7 @@ SET ECHO OFF
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 WHENEVER OSERROR  EXIT FAILURE ROLLBACK
 
-PROMPT ==== APEX Feedback Hub database changes for Release 1.0.70
+PROMPT ==== APEX Feedback Hub database changes for Release 1.0.71
 DECLARE
   l_version afh_install_config.config_value%TYPE;
   l_cnt     PLS_INTEGER;
@@ -92,4 +92,4 @@ BEGIN
     || ', lock ' || CASE WHEN afh_security_pkg.config_yn('ACT_AS_PERMITTED', 'N') = 'Y' THEN 'open' ELSE 'closed' END);
 END;
 /
-PROMPT ==== Release 1.0.70 database changes complete
+PROMPT ==== Release 1.0.71 database changes complete

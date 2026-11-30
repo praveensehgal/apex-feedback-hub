@@ -289,8 +289,9 @@ COMMIT;
 ```
 
 Under `ALL`, any user can act as an administrator, so use it only where that is acceptable. Setting
-the mode to `OFF` removes the list at once. Someone already acting keeps acting until they revert or
-their session ends.
+the mode to `OFF` removes the list and ends every running switch at once: those people are themselves
+again on their next click. So does closing the lock, deactivating the person, or, under `ADMIN`,
+removing their administrator role. **Revert** then clears what is left of the switch.
 
 ### Does Act As change my user in the host application?
 
@@ -305,8 +306,8 @@ real person.
 
 ### What can't be done while acting?
 
-Changing the Act As mode, granting or revoking roles, activating or deactivating users, and changing
-application registrations or secrets. Revert first. These would otherwise outlive Act As. A
+Changing any setting, editing, activating or deactivating users, granting or revoking roles, and
+changing application registrations or secrets. Revert first. These would otherwise outlive Act As. A
 signed-envelope launch is also refused while acting, because its signed user is the real person.
 
 ---

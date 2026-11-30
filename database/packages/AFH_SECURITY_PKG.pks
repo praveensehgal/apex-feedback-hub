@@ -174,10 +174,13 @@ CREATE OR REPLACE PACKAGE afh_security_pkg AUTHID DEFINER AS
   --   ACT_AS_PERMITTED  installation lock, seeded N, changed by SQL only. Keep N in production.
   --   ACT_AS_MODE       OFF, ADMIN (real administrators) or ALL; an administrator sets it on page 60.
   -- The host application's user never changes. Every switch, revert and refusal is audited under the
-  -- real person. Revert works in every mode.
+  -- real person. A switch counts only while its owner is active and the mode still allows them, so
+  -- turning the mode off, closing the lock, deactivating the person or taking their administrator
+  -- role (mode ADMIN) ends it at once. Revert clears what is left.
   FUNCTION  act_as_allowed RETURN BOOLEAN;
   FUNCTION  act_as_allowed_yn RETURN VARCHAR2;
   FUNCTION  real_subject RETURN VARCHAR2;          -- canonical subject that signed in (the acting one when not switched)
+  FUNCTION  has_switch_yn RETURN VARCHAR2;         -- 'Y' while the session holds a switch, also one that no longer counts
   FUNCTION  is_acting_yn RETURN VARCHAR2;          -- 'Y' while the session is switched to another user
   PROCEDURE act_as(p_user_id IN NUMBER);           -- AFH-AUTH-002 when not allowed, AFH-VAL-001 for an unknown or inactive user
   PROCEDURE act_as_revert;                         -- idempotent

@@ -18,7 +18,7 @@ wwv_flow_imp_shared.create_security_scheme(
 ,p_attribute_01=>'RETURN afh_security_pkg.is_app_owner OR afh_security_pkg.is_admin;'
 ,p_error_message=>'Insufficient privileges, user is not an Administrator'
 ,p_version_scn=>138973558
-,p_caching=>'BY_USER_BY_SESSION'
+,p_caching=>'BY_USER_BY_PAGE_VIEW'
 );
 wwv_flow_imp.component_end;
 end;

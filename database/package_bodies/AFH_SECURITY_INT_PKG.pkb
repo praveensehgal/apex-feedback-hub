@@ -18,11 +18,10 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
     RETURN CASE WHEN l_mode IN (c_act_as_admin, c_act_as_all) THEN l_mode ELSE c_act_as_off END;
   END act_as_mode;
 
-  -- Value to store for ACT_AS_MODE. While acting, under ALL, anyone could otherwise change it.
+  -- Value to store for ACT_AS_MODE.
   FUNCTION checked_act_as_mode(p_value IN VARCHAR2) RETURN VARCHAR2 IS
     l_mode VARCHAR2(4000) := UPPER(TRIM(p_value));
   BEGIN
-    afh_security_pkg.assert_not_acting('change the Act As mode');
     IF l_mode IS NULL OR l_mode NOT IN (c_act_as_off, c_act_as_admin, c_act_as_all) THEN
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'ACT_AS_MODE must be OFF, ADMIN or ALL.');
     END IF;
@@ -88,6 +87,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
     l_value afh_install_config.config_value%TYPE := p_value;
   BEGIN
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('change settings');
     BEGIN
       SELECT * INTO l_row FROM afh_install_config WHERE config_key = l_key FOR UPDATE;
     EXCEPTION
@@ -134,6 +134,7 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
     l_row afh_users%ROWTYPE;
   BEGIN
     afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('edit users');
     l_row := lock_user(p_user_id);
     UPDATE afh_users
        SET display_name = SUBSTR(p_display_name, 1, 255),

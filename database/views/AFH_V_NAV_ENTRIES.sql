@@ -8,7 +8,7 @@
 --
 -- ACT_AS (decision 017): the seeded NAVBAR parent shows only while
 -- afh_security_pkg.act_as_allowed_yn = 'Y' (settings ACT_AS_PERMITTED and ACT_AS_MODE) or
--- while the session is acting, so Revert is always reachable.
+-- while the session holds a switch, so Revert is always reachable.
 -- Its children are not seeded rows: one REQUEST entry per active user, labelled
 -- with the user's roles, plus a Revert entry while the session is switched. A
 -- REQUEST entry carries request_value; the list SQL turns it into f?p=...:REQUEST.
@@ -39,7 +39,7 @@ SELECT n.nav_entry_id,
   FROM afh_nav_entries n
  WHERE n.is_active = 'Y'
    AND afh_security_pkg.audience_yn(n.audience_code) = 'Y'
-   AND (n.entry_code <> 'ACT_AS' OR afh_security_pkg.act_as_allowed_yn = 'Y' OR afh_security_pkg.is_acting_yn = 'Y')
+   AND (n.entry_code <> 'ACT_AS' OR afh_security_pkg.act_as_allowed_yn = 'Y' OR afh_security_pkg.has_switch_yn = 'Y')
 UNION ALL
 SELECT NULL                                       AS nav_entry_id,
        'NAVBAR'                                   AS list_code,
@@ -56,7 +56,7 @@ SELECT NULL                                       AS nav_entry_id,
        0                                          AS display_seq,
        NULL                                       AS badge_value
   FROM dual
- WHERE afh_security_pkg.is_acting_yn = 'Y'
+ WHERE afh_security_pkg.has_switch_yn = 'Y'
 UNION ALL
 SELECT NULL                                       AS nav_entry_id,
        'NAVBAR'                                   AS list_code,
