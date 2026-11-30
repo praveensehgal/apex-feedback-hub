@@ -57,6 +57,7 @@ BEGIN
 
   -- ------------------------------------------------------------------ transitions (spec §10.2)
   tr('NEW',          'UNDER_REVIEW',     'DEVELOPER', NULL,              'QUEUE',                              'N', 'Start review',        10, 'Assignee or owning queue');
+  tr('NEW',          'REJECTED',         'DEVELOPER', NULL,              'REASON',                             'Y', 'Reject',              15, 'Public reason; no review needed');
   tr('NEW',          'DUPLICATE',        'DEVELOPER', NULL,              'MASTER_TICKET,REASON',               'N', 'Mark duplicate',      20, 'Master ticket and reason');
 
   tr('UNDER_REVIEW', 'MORE_INFO',        'DEVELOPER', NULL,              'REASON',                             'Y', 'Request information', 10, 'Public question and response task');
