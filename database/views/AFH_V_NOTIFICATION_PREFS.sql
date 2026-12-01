@@ -25,7 +25,7 @@ SELECT me.user_id,
        e.event_seq,
        e.event_code,
        afh_notification_int_pkg.event_label(e.event_code)                         AS event_label,
-       CASE WHEN e.event_code IN ('ASSIGNMENT','MENTION','INFO_REQUEST','TEST_REQUEST','RESOLUTION','REJECTION','REOPENED')
+       CASE WHEN e.event_code IN ('ASSIGNMENT','MENTION','INFO_REQUEST','INFO_RESPONSE','TEST_REQUEST','RESOLUTION','REJECTION','REOPENED')
             THEN 'Y' ELSE 'N' END                                                 AS is_important_yn,
        CASE WHEN e.event_code IN ('ASSIGNMENT','INFO_REQUEST','TEST_REQUEST','MENTION')
             THEN 'Y' ELSE 'N' END                                                 AS is_direct_yn,

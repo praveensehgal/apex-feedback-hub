@@ -56,6 +56,18 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     END;
   END event_label;
 
+  FUNCTION mail_text(p_label IN VARCHAR2, p_text IN VARCHAR2, p_fallback IN VARCHAR2, p_tail IN VARCHAR2 DEFAULT NULL)
+    RETURN VARCHAR2 IS
+    l_text VARCHAR2(32767) := TRIM(p_text);
+  BEGIN
+    IF l_text IS NULL THEN
+      RETURN p_fallback;
+    END IF;
+    RETURN p_label || ': ' || SUBSTR(l_text, 1, c_mail_text_max)
+        || CASE WHEN LENGTH(l_text) > c_mail_text_max
+                THEN '...' || CASE WHEN p_tail IS NOT NULL THEN CHR(10) || p_tail END END;
+  END mail_text;
+
   -- ------------------------------------------------------------------ decision core
   -- Rule 3 / rule 4: a per-event override (per application when p_application_id
   -- is given, global when NULL). TRUE when a row decided the channels.

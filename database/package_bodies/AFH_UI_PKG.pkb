@@ -141,7 +141,7 @@ CREATE OR REPLACE PACKAGE BODY afh_ui_pkg AS
     l_n PLS_INTEGER := 0;
   BEGIN
     put(l, '<div class="afh-workload">');
-    FOR w IN (SELECT user_id, display_name, open_count, in_progress_count, ready_test_count, triage_count, overdue_count, critical_count, last_activity_at
+    FOR w IN (SELECT user_id, display_name, open_count, in_progress_count, ready_test_count, triage_count, waiting_count, overdue_count, critical_count, last_activity_at
                 FROM afh_v_workload ORDER BY open_count DESC, display_name) LOOP
       l_n := l_n + 1;
       put(l, '<article class="afh-card afh-workload-card"><div class="afh-workload-head"><span class="afh-avatar" aria-hidden="true">' || h(UPPER(SUBSTR(w.display_name, 1, 1))) || '</span>'
@@ -155,6 +155,7 @@ CREATE OR REPLACE PACKAGE BODY afh_ui_pkg AS
                || '<span class="afh-bar afh-bar--test" style="width:' || ROUND(100 * w.ready_test_count / w.open_count) || '%"></span>' END
            || '</div>'
            || '<div class="afh-card-meta"><span>' || w.triage_count || ' to triage</span><span>·</span><span>' || w.in_progress_count || ' in progress</span><span>·</span><span>' || w.ready_test_count || ' in test</span>'
+           || CASE WHEN w.waiting_count > 0 THEN '<span>·</span><span title="The reporter was asked for information">' || w.waiting_count || ' waiting on reporter</span>' END
            || CASE WHEN w.overdue_count > 0 THEN '<span class="afh-overdue">' || w.overdue_count || ' overdue</span>' END || '</div></article>');
     END LOOP;
     IF l_n = 0 THEN

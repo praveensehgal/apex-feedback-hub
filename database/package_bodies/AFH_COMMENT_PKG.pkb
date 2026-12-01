@@ -103,7 +103,8 @@ CREATE OR REPLACE PACKAGE BODY afh_comment_pkg AS
 
   -- Spec §17: a public reply by the reporter while MORE_INFO completes the response task
   -- and returns the ticket to UNDER_REVIEW in the same transaction.
-  PROCEDURE handle_reporter_response(p_ticket_id IN NUMBER, p_assignee_id IN NUMBER, p_owner_id IN NUMBER) IS
+  PROCEDURE handle_reporter_response(p_ticket_id IN NUMBER, p_assignee_id IN NUMBER, p_owner_id IN NUMBER,
+                                     p_body IN CLOB) IS
     l_task_id NUMBER;
   BEGIN
     FOR i IN 1 .. 10 LOOP
@@ -116,7 +117,9 @@ CREATE OR REPLACE PACKAGE BODY afh_comment_pkg AS
       p_event_code     => afh_notification_pkg.c_ev_info_response,
       p_ticket_id      => p_ticket_id,
       p_target_user_id => NVL(p_assignee_id, p_owner_id),
-      p_summary        => 'The reporter responded to the information request');
+      p_summary        => afh_notification_int_pkg.mail_text('Answer',
+                            DBMS_LOB.substr(p_body, afh_notification_int_pkg.c_mail_text_max + 1, 1),
+                            'The reporter responded to the information request', 'The full answer is on the ticket.'));
   END handle_reporter_response;
 
   PROCEDURE assert_can_comment(p_ticket_id IN NUMBER, p_visibility_code IN VARCHAR2) IS
@@ -167,7 +170,7 @@ CREATE OR REPLACE PACKAGE BODY afh_comment_pkg AS
     notify_mentions(p_ticket_id, l_vis, p_body);
     IF l_vis = c_vis_public AND l_status = afh_workflow_pkg.c_st_more_info
        AND afh_security_pkg.is_reporter(p_ticket_id) THEN
-      handle_reporter_response(p_ticket_id, l_assignee, l_owner);
+      handle_reporter_response(p_ticket_id, l_assignee, l_owner, p_body);
     END IF;
     IF l_vis = c_vis_public THEN
       afh_notification_pkg.raise_event(

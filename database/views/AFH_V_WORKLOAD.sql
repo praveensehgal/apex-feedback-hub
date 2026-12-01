@@ -5,6 +5,7 @@ SELECT u.user_id, u.display_name, u.subject_display,
        SUM(CASE WHEN q.status_code = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS in_progress_count,
        SUM(CASE WHEN q.status_code = 'READY_TEST' THEN 1 ELSE 0 END) AS ready_test_count,
        SUM(CASE WHEN q.status_code IN ('NEW', 'UNDER_REVIEW', 'REOPENED') THEN 1 ELSE 0 END) AS triage_count,
+       SUM(CASE WHEN q.status_code = 'MORE_INFO' THEN 1 ELSE 0 END) AS waiting_count,
        SUM(CASE WHEN q.is_overdue_yn = 'Y' THEN 1 ELSE 0 END) AS overdue_count,
        SUM(CASE WHEN q.priority_code = 'CRITICAL' THEN 1 ELSE 0 END) AS critical_count,
        MAX(q.last_activity_at) AS last_activity_at

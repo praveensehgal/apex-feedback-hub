@@ -1,9 +1,9 @@
 -- =============================================================================
--- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.71
+-- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.72
 -- Product version stays 0.1.1. Run as the product schema (AFH) with SQLcl or SQL*Plus
 -- from this directory:
---     cd database/upgrades/r1.0.71 && sql afh@<db> @upgrade.sql
--- Safe on 1.0.66 to 1.0.70, and safe to run again. Commits at the end.
+--     cd database/upgrades/r1.0.72 && sql afh@<db> @upgrade.sql
+-- Safe on 1.0.66 to 1.0.71, and safe to run again. Commits at the end.
 -- =============================================================================
 SET DEFINE OFF
 SET VERIFY OFF
@@ -13,7 +13,7 @@ SET ECHO OFF
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 WHENEVER OSERROR  EXIT FAILURE ROLLBACK
 
-PROMPT ==== APEX Feedback Hub database changes for Release 1.0.71
+PROMPT ==== APEX Feedback Hub database changes for Release 1.0.72
 DECLARE
   l_version afh_install_config.config_value%TYPE;
   l_cnt     PLS_INTEGER;
@@ -34,9 +34,11 @@ PROMPT ---- package specifications
 @@../../packages/AFH_SECURITY_PKG.pks
 @@../../packages/AFH_SECURITY_INT_PKG.pks
 @@../../packages/AFH_NOTIFICATION_PKG.pks
+@@../../packages/AFH_NOTIFICATION_INT_PKG.pks
 PROMPT ---- views
 @@../../views/AFH_V_NAV_ENTRIES.sql
 @@../../views/AFH_V_NOTIFICATION_PREFS.sql
+@@../../views/AFH_V_WORKLOAD.sql
 PROMPT ---- package bodies
 @@../../package_bodies/AFH_SECURITY_INT_PKG.pkb
 @@../../package_bodies/AFH_SECURITY_PKG.pkb
@@ -45,6 +47,7 @@ PROMPT ---- package bodies
 @@../../package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
 @@../../package_bodies/AFH_NOTIFICATION_PKG.pkb
 @@../../package_bodies/AFH_WORKFLOW_INT_PKG.pkb
+@@../../package_bodies/AFH_COMMENT_PKG.pkb
 @@../../package_bodies/AFH_UI_PKG.pkb
 PROMPT ---- seed
 @@../../seed/10_config.sql
@@ -70,6 +73,8 @@ DECLARE
     IF p_check = 'REJECT_NEW' THEN
       SELECT COUNT(*) INTO l_cnt FROM afh_workflow_transitions
        WHERE from_status_code = 'NEW' AND to_status_code = 'REJECTED' AND is_active = 'Y' AND reason_required = 'Y';
+    ELSIF p_check = 'WAITING' THEN
+      SELECT COUNT(*) INTO l_cnt FROM user_tab_columns WHERE table_name = 'AFH_V_WORKLOAD' AND column_name = 'WAITING_COUNT';
     ELSE
       SELECT COUNT(*) INTO l_cnt FROM afh_notification_templates WHERE event_code = 'REJECTION';
     END IF;
@@ -88,8 +93,10 @@ BEGIN
   check_that(row_count('REJECT_NEW') = 1, 'Reject is offered on New tickets, reason required');
   check_that(row_count('TEMPLATES') = 2, 'two REJECTION templates');
   check_that(afh_notification_pkg.is_important_event('REJECTION'), 'rejection is an Important event');
+  check_that(afh_notification_pkg.is_important_event('INFO_RESPONSE'), 'the answer to an information request is an Important event');
+  check_that(row_count('WAITING') = 1, 'workload counts tickets waiting on the reporter');
   DBMS_OUTPUT.put_line('ok: Act As mode ' || afh_security_int_pkg.act_as_mode
     || ', lock ' || CASE WHEN afh_security_pkg.config_yn('ACT_AS_PERMITTED', 'N') = 'Y' THEN 'open' ELSE 'closed' END);
 END;
 /
-PROMPT ==== Release 1.0.71 database changes complete
+PROMPT ==== Release 1.0.72 database changes complete

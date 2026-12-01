@@ -2,7 +2,6 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
   -- Private engine for afh_workflow_pkg. See the spec header for the contract.
 
   c_reason_excerpt CONSTANT PLS_INTEGER := 200;
-  c_mail_text_max  CONSTANT PLS_INTEGER := 900;   -- characters of a question, reason or resolution carried in a mail
 
   -- ------------------------------------------------------------------ small helpers
   FUNCTION has_token(p_list IN VARCHAR2, p_token IN VARCHAR2) RETURN BOOLEAN IS
@@ -375,20 +374,6 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
     WHEN NO_DATA_FOUND THEN RETURN FALSE;
   END is_terminal;
 
-  -- Text typed by the actor (question, reason, resolution) as a notification summary, shortened when
-  -- very long. A placeholder value holds 4000 bytes. p_tail follows a shortened text.
-  FUNCTION mail_text(p_label IN VARCHAR2, p_text IN VARCHAR2, p_fallback IN VARCHAR2, p_tail IN VARCHAR2 DEFAULT NULL)
-    RETURN VARCHAR2 IS
-    l_text VARCHAR2(32767) := TRIM(p_text);
-  BEGIN
-    IF l_text IS NULL THEN
-      RETURN p_fallback;
-    END IF;
-    RETURN p_label || ': ' || SUBSTR(l_text, 1, c_mail_text_max)
-        || CASE WHEN LENGTH(l_text) > c_mail_text_max
-                THEN '...' || CASE WHEN p_tail IS NOT NULL THEN CHR(10) || p_tail END END;
-  END mail_text;
-
   -- Summary of an outcome notification: the reason or resolution behind it. The root cause is a
   -- technical note and is never mailed.
   FUNCTION outcome_summary(p_t IN afh_tickets%ROWTYPE, p_to IN VARCHAR2, p_p IN afh_workflow_pkg.t_payload,
@@ -397,16 +382,16 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
     l_resolution CLOB;
   BEGIN
     IF p_to = afh_workflow_pkg.c_st_rejected THEN
-      RETURN mail_text('Reason', p_p.reason, p_fallback, c_full);
+      RETURN afh_notification_int_pkg.mail_text('Reason', p_p.reason, p_fallback, c_full);
     ELSIF p_to = afh_workflow_pkg.c_st_reopened THEN
-      RETURN mail_text('Reason', p_p.reason
+      RETURN afh_notification_int_pkg.mail_text('Reason', p_p.reason
         || CASE WHEN TRIM(p_p.evidence_text) IS NOT NULL THEN CHR(10) || CHR(10) || p_p.evidence_text END, p_fallback, c_full);
     ELSIF p_to = afh_workflow_pkg.c_st_resolved THEN
       l_resolution := CASE WHEN is_blank(p_p.resolution) THEN p_t.resolution ELSE p_p.resolution END;
       IF is_blank(l_resolution) THEN
         RETURN p_fallback;
       END IF;
-      RETURN mail_text('Resolution', DBMS_LOB.substr(l_resolution, c_mail_text_max + 1, 1), p_fallback);
+      RETURN afh_notification_int_pkg.mail_text('Resolution', DBMS_LOB.substr(l_resolution, afh_notification_int_pkg.c_mail_text_max + 1, 1), p_fallback);
     END IF;
     RETURN p_fallback;
   END outcome_summary;
@@ -433,7 +418,7 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
       afh_notification_pkg.raise_event(
         p_event_code => afh_notification_pkg.c_ev_info_request, p_ticket_id => p_t.ticket_id,
         p_target_user_id => p_t.reporter_user_id, p_task_id => l_task_id,
-        p_summary => mail_text('Question', p_p.reason, 'More information requested on ' || p_t.ticket_no,
+        p_summary => afh_notification_int_pkg.mail_text('Question', p_p.reason, 'More information requested on ' || p_t.ticket_no,
                                'The full question is on the ticket.'));
     END IF;
   END manage_tasks;

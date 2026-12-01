@@ -543,7 +543,8 @@ On the **Developer Workbench** (page 30):
 - a queue and a Kanban board (dragging a card makes the same checked status change as the
   buttons);
 - bulk actions on selected tickets;
-- a workload view across developers;
+- a workload view across developers. A ticket in More Information Needed keeps its assignee and is
+  counted as waiting on reporter;
 - saved views. Personal views are available to everyone; sharing a view with the team needs
   developer or above.
 
@@ -594,7 +595,7 @@ also override single events.
 | Preset | E-mail | Digest |
 |---|---|---|
 | Immediate | Every event | None |
-| **Important** (default) | Assignment, mention, information request, test request, resolution, rejection, reopening | None |
+| **Important** (default) | Assignment, mention, information request and its answer, test request, resolution, rejection, reopening | None |
 | Daily digest | Only assignment, information request, test request and mention, sent immediately | Everything else, daily at `DIGEST_DAILY_HOUR` (default 06:00) |
 | Weekly digest | Same as daily | Everything else, Mondays 06:00 |
 | In-app only | None | None |
@@ -686,7 +687,8 @@ clears it, and the next sign-in on the Hub's own login page may fill it again.
 
 The subject reads `[<Product> <ENV>] FB-0203 - <what happened>`. The body has the ticket title,
 status, who acted, the application, the environment the ticket came from, a short summary and a
-link. The mail asking a reporter for information contains the question. A rejection or reopening
+link. The mail asking a reporter for information contains the question, and the mail telling the
+assignee that the reporter answered contains the answer. A rejection or reopening
 mail contains the reason, and a resolution mail contains the resolution note. Each text is cut at
 900 characters. The resolution note is mailed to the reporter and the ticket's other followers, so
 write it for them. The root cause is never mailed. Restricted facts (page items, internal notes, diagnostics) are never put in mail.

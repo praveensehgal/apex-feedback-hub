@@ -12,12 +12,17 @@ CREATE OR REPLACE PACKAGE afh_notification_int_pkg AUTHID DEFINER AS
   c_channel_digest CONSTANT VARCHAR2(30) := 'DIGEST';
   c_ev_digest      CONSTANT VARCHAR2(30) := 'DIGEST';   -- event code of the digest mail itself
 
+  c_mail_text_max    CONSTANT PLS_INTEGER  := 900;   -- characters of typed text carried in a mail
   c_link_unavailable CONSTANT VARCHAR2(80) := '(link unavailable until BASE_URL is configured)';
 
   -- Every event code the package accepts (PRD §7.9 list).
   FUNCTION is_known_event(p_event_code IN VARCHAR2) RETURN BOOLEAN;
   -- Human label for an event code ('Assigned to you', 'New comment', ...). SQL-safe.
   FUNCTION event_label(p_event_code IN VARCHAR2) RETURN VARCHAR2;
+  -- Text typed by the actor (question, answer, reason, resolution) as a notification summary, shortened
+  -- when very long. A placeholder value holds 4000 bytes. p_tail follows a shortened text.
+  FUNCTION mail_text(p_label IN VARCHAR2, p_text IN VARCHAR2, p_fallback IN VARCHAR2, p_tail IN VARCHAR2 DEFAULT NULL)
+    RETURN VARCHAR2;
 
   -- ----------------------------------------------------------------- decision core
   -- Spec §19.1 precedence with the application supplied directly (the public

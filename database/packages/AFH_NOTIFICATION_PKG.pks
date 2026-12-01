@@ -31,8 +31,8 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
   c_preset_weekly    CONSTANT VARCHAR2(30) := 'WEEKLY';
   c_preset_in_app    CONSTANT VARCHAR2(30) := 'IN_APP';
 
-  -- "Important" events: ASSIGNMENT, MENTION, INFO_REQUEST, TEST_REQUEST, RESOLUTION, REJECTION,
-  -- REOPENED.
+  -- "Important" events: ASSIGNMENT, MENTION, INFO_REQUEST, INFO_RESPONSE, TEST_REQUEST, RESOLUTION,
+  -- REJECTION, REOPENED.
   FUNCTION is_important_event(p_event_code IN VARCHAR2) RETURN BOOLEAN;
   -- "Direct urgent" events for digest presets: ASSIGNMENT, INFO_REQUEST, TEST_REQUEST, MENTION.
   FUNCTION is_direct_event(p_event_code IN VARCHAR2) RETURN BOOLEAN;
