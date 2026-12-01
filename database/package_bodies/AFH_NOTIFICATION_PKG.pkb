@@ -356,6 +356,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     IF l_email = 'Y' AND p_has_email THEN   -- no address: skip silently, in-app still delivered
       render(p_event_code, 'EMAIL', p_ticket_id, p_recipient, p_summary, l_subject, l_body);
       insert_row(p_recipient, p_ticket_id, p_event_code, 'EMAIL', 'QUEUED', l_subject, l_body, NULL, p_actor, p_task_id, p_link);
+      afh_notification_int_pkg.request_send;   -- goes out when the caller commits
       p_counts(2) := p_counts(2) + 1;
     END IF;
     IF l_digest IN ('DAILY', 'WEEKLY') AND p_has_email THEN
@@ -544,6 +545,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
 
   PROCEDURE process_mail_queue(p_max_rows IN PLS_INTEGER DEFAULT 200) IS
     l_ids     apex_t_number;
+    l_unpushed BOOLEAN := FALSE;
     l_max     PLS_INTEGER := GREATEST(NVL(p_max_rows, 200), 1);
     l_enabled BOOLEAN := afh_security_pkg.config_yn('MAIL_ENABLED', 'N') = 'Y';
     l_retries PLS_INTEGER := afh_security_pkg.config_number('MAIL_MAX_RETRIES', c_max_retries);
@@ -551,13 +553,14 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     IF l_enabled THEN
       afh_notification_int_pkg.reconcile_relay;      -- verdicts for earlier SENT rows first
       afh_notification_int_pkg.batch_commit;
+      l_unpushed := afh_notification_int_pkg.has_unpushed_mail;
     END IF;
     SELECT n.notification_id BULK COLLECT INTO l_ids
       FROM afh_notifications n
      WHERE n.channel_code = 'EMAIL' AND n.state_code = 'QUEUED'
      ORDER BY n.notification_id
      FETCH FIRST l_max ROWS ONLY;
-    IF l_ids.COUNT = 0 THEN
+    IF l_ids.COUNT = 0 AND NOT l_unpushed THEN
       RETURN;
     END IF;
     IF NOT l_enabled THEN
@@ -575,6 +578,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
         afh_notification_int_pkg.deliver_one(l_ids(i), l_retries);
         afh_notification_int_pkg.batch_commit;
       END LOOP;
+      afh_notification_int_pkg.push_apex_queue;   -- after the commit, or APEX would not see the mail
+      afh_notification_int_pkg.batch_commit;
       apex_session.delete_session;
     EXCEPTION
       WHEN OTHERS THEN
@@ -582,6 +587,20 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
         RAISE;
     END;
   END process_mail_queue;
+
+  PROCEDURE send_now IS
+    l_error VARCHAR2(200 CHAR);
+  BEGIN
+    process_mail_queue;
+  EXCEPTION
+    WHEN OTHERS THEN
+      l_error := SUBSTR(SQLERRM, 1, 200);
+      ROLLBACK;
+      afh_audit_pkg.log_integration_event(
+        p_event_code => 'MAIL', p_result_code => 'FAILED',
+        p_safe_detail => 'Immediate send failed; the mail worker will retry: ' || l_error);
+      afh_notification_int_pkg.batch_commit;
+  END send_now;
 
   PROCEDURE send_digests(p_frequency IN VARCHAR2) IS
   BEGIN
@@ -609,6 +628,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     UPDATE afh_notifications
        SET state_code = 'QUEUED', delivery_attempts = 0, error_code = NULL, error_detail = NULL
      WHERE notification_id = p_notification_id;
+    afh_notification_int_pkg.request_send;
     afh_audit_pkg.log_event(
       p_entity_type => afh_audit_pkg.c_entity_notification,
       p_entity_id   => p_notification_id,

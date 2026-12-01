@@ -6,6 +6,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
   -- ---------------------------------------------------------------------------
 
   g_batch_commit BOOLEAN := TRUE;
+  g_send_job     NUMBER;                 -- last one-off send requested by this session
+  g_send_tx      VARCHAR2(100 CHAR);     -- and the transaction that requested it
 
   c_product_default CONSTANT VARCHAR2(30) := 'APEX Feedback Hub';
 
@@ -396,7 +398,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
       JOIN afh_users u ON u.user_id = n.recipient_user_id
      WHERE n.notification_id = p_notification_id
        AND n.channel_code = c_channel_email
-       AND n.state_code = 'QUEUED';
+       AND n.state_code = 'QUEUED'
+       FOR UPDATE OF n.notification_id SKIP LOCKED;   -- two senders never take the same row
     BEGIN
       IF l_from IS NULL THEN
         afh_security_pkg.raise_error(afh_security_pkg.c_err_mail_001, 'MAIL_FROM is not configured.');
@@ -405,9 +408,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
         afh_security_pkg.raise_error(afh_security_pkg.c_err_mail_001, 'The recipient has no e-mail address.');
       END IF;
       l_mail_id := apex_mail.send(p_to => l_email, p_from => l_from, p_subj => l_subject, p_body => l_body);
-      apex_mail.push_queue;
       -- SENT means "handed to the APEX mail queue". APEX delivers that queue asynchronously
-      -- (its ORACLE_APEX_MAIL_QUEUE job; push_queue from a PL/SQL session is a no-op on 24.2),
+      -- (its ORACLE_APEX_MAIL_QUEUE job, started by push_apex_queue once this is committed),
       -- so the relay's verdict is read back later by reconcile_relay through apex_mail_id.
       UPDATE afh_notifications n
          SET n.state_code = 'SENT', n.sent_at = SYSTIMESTAMP, n.apex_mail_id = l_mail_id,
@@ -458,6 +460,62 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
      WHERE n.notification_id = p_notification_id
        AND n.state_code = 'QUEUED';
   END mark_skipped_disabled;
+
+  -- ------------------------------------------------------------------ immediate sending
+  FUNCTION send_already_requested RETURN BOOLEAN IS
+    l_cnt PLS_INTEGER;
+  BEGIN
+    IF g_send_job IS NULL OR g_send_tx IS NULL
+       OR g_send_tx <> NVL(DBMS_TRANSACTION.local_transaction_id, '-') THEN
+      RETURN FALSE;
+    END IF;
+    -- a rollback to a savepoint keeps the transaction but takes the job with it
+    SELECT COUNT(*) INTO l_cnt FROM user_jobs WHERE job = g_send_job;
+    RETURN l_cnt > 0;
+  END send_already_requested;
+
+  -- DBMS_JOB and not DBMS_SCHEDULER: only DBMS_JOB.SUBMIT belongs to the caller's transaction
+  -- (DBMS_SCHEDULER.CREATE_JOB commits). Called dynamically because hardened databases revoke
+  -- EXECUTE on it from PUBLIC, and the product must still compile and work there.
+  PROCEDURE request_send IS
+  BEGIN
+    IF afh_security_pkg.config_yn('MAIL_ENABLED', 'N') <> 'Y' OR send_already_requested THEN
+      RETURN;
+    END IF;
+    EXECUTE IMMEDIATE 'BEGIN sys.dbms_job.submit(:job, :what); END;'
+      USING OUT g_send_job, IN DBMS_ASSERT.enquote_name($$PLSQL_UNIT_OWNER, FALSE) || '.afh_notification_pkg.send_now;';
+    g_send_tx := DBMS_TRANSACTION.local_transaction_id;
+  EXCEPTION
+    WHEN OTHERS THEN   -- a ticket must never fail to save over this; the timed worker sends the mail
+      g_send_job := NULL;
+      g_send_tx  := NULL;
+  END request_send;
+
+  FUNCTION has_unpushed_mail RETURN BOOLEAN IS
+    l_cnt PLS_INTEGER;
+  BEGIN
+    SELECT COUNT(*) INTO l_cnt
+      FROM afh_notifications n
+      JOIN apex_mail_queue q ON q.id = n.apex_mail_id
+     WHERE n.channel_code = c_channel_email
+       AND n.state_code   = 'SENT'
+       AND n.sent_at      > SYSTIMESTAMP - INTERVAL '1' DAY
+       AND NVL(q.mail_send_count, 0) = 0      -- never attempted: do not burn APEX's own retries
+       AND ROWNUM = 1;
+    RETURN l_cnt > 0;
+  END has_unpushed_mail;
+
+  PROCEDURE push_apex_queue IS
+  BEGIN
+    IF g_batch_commit THEN
+      apex_mail.push_queue;
+    END IF;
+  EXCEPTION
+    WHEN OTHERS THEN   -- the mail is already in the APEX queue; its own job delivers it
+      afh_audit_pkg.log_integration_event(
+        p_event_code => 'MAIL', p_result_code => 'FAILED',
+        p_safe_detail => 'APEX mail queue could not be started: ' || safe_error(SQLERRM));
+  END push_apex_queue;
 
   -- ------------------------------------------------------------------ digests
   PROCEDURE set_rows_state(p_ids IN t_ids, p_state IN VARCHAR2) IS
@@ -516,6 +574,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     VALUES (
       p_user_id, NULL, c_ev_digest, c_channel_email, 'QUEUED',
       l_subject, l_body, 0, p_frequency);
+    request_send;
     set_rows_state(l_ids, 'DIGESTED');
   END digest_for_user;
 

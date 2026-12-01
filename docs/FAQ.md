@@ -629,9 +629,20 @@ Use Unfollow to leave the ticket.
 
 1. The event writes a row to `AFH_NOTIFICATIONS` with state `QUEUED`. This happens in the same
    transaction as the change, so a rolled-back change sends nothing.
-2. `AFH_JOB_MAIL_WORKER` runs every two minutes. It renders each queued mail from its template
-   and calls `APEX_MAIL.SEND`.
-3. APEX's own mail queue delivers it to your SMTP server.
+2. The commit starts a one-off background job that calls `APEX_MAIL.SEND` for the queued mail and
+   commits. Nothing waits for a schedule, and saving a page never waits for the mail server.
+3. The same job then tells APEX to deliver its mail queue to your SMTP server at once.
+
+`AFH_JOB_MAIL_WORKER` runs every 15 seconds as a safety net. It retries, and it sends anything the
+one-off job missed.
+
+### Why does e-mail still take a minute or more?
+
+The database had no free job slot. Both steps above run in scheduler job slots, and APEX's own
+`ORACLE_APEX_BG_PROCESSES` job holds one almost all the time. Ask the DBA for `job_queue_processes`,
+in the container root as well as in the PDB: with a value of 1 every other job waits. 8 or more is fine.
+If the slots are free, check that `EXECUTE` on `SYS.DBMS_JOB` was not revoked (mail then waits up to 15
+seconds), then look at your SMTP server.
 
 `SENT` in the Hub means the mail was handed to APEX. Whether your SMTP server accepted it shows in
 `APEX_MAIL_LOG`, and the Hub checks that log and reports relay failures on Integration Health.
@@ -784,7 +795,7 @@ The installer creates all six **disabled**.
 |---|---|---|
 | `AFH_JOB_HANDOFF_PURGE` | Hourly | Always. Removes expired launch handoffs |
 | `AFH_JOB_AUTO_CLOSE` | Daily 01:00 | Always. Closes Resolved tickets after `AUTO_CLOSE_DAYS` |
-| `AFH_JOB_MAIL_WORKER` | Every 2 minutes | When mail is on |
+| `AFH_JOB_MAIL_WORKER` | Every 15 seconds | When mail is on |
 | `AFH_JOB_DAILY_DIGEST` | Daily 06:00 | When mail is on |
 | `AFH_JOB_WEEKLY_DIGEST` | Monday 06:00 | When mail is on |
 | `AFH_JOB_RETENTION` | Daily 02:00 | Once a retention policy is agreed. It previews until armed |

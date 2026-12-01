@@ -55,8 +55,10 @@ GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE SEQUENCE, CREATE PROCEDU
 GRANT EXECUTE ON sys.dbms_crypto TO afh;
 ```
 
-No DBA role and no `APEX_ADMINISTRATOR_ROLE`. `UTL_MATCH`, `DBMS_SCHEDULER`, `DBMS_LOB` and the
-`APEX_*` packages are PUBLIC-executable and need no grant. Outbound mail needs no grant on the
+No DBA role and no `APEX_ADMINISTRATOR_ROLE`. `UTL_MATCH`, `DBMS_SCHEDULER`, `DBMS_JOB`, `DBMS_LOB` and the
+`APEX_*` packages are PUBLIC-executable and need no grant. If your baseline revokes `DBMS_JOB` from
+PUBLIC, `GRANT EXECUTE ON sys.dbms_job TO afh;` lets e-mail leave on commit; without it e-mail waits up to
+15 seconds for `AFH_JOB_MAIL_WORKER`. Outbound mail needs no grant on the
 product schema either: `APEX_MAIL` connects to the SMTP host as the APEX engine schema (`APEX_240200`
 on 24.2), so that schema needs the network ACL (§6), exactly as for any APEX application that sends
 mail.
@@ -178,7 +180,7 @@ and Roles; a deactivated user stays locked out.
 |---|---|---|
 | `AFH_JOB_HANDOFF_PURGE` | always | hourly; removes expired launch handoffs |
 | `AFH_JOB_AUTO_CLOSE` | always | daily 01:00; closes resolved tickets after `AUTO_CLOSE_DAYS` |
-| `AFH_JOB_MAIL_WORKER` | `MAIL_ENABLED = Y` | every 2 minutes; no-op while mail is off |
+| `AFH_JOB_MAIL_WORKER` | `MAIL_ENABLED = Y` | every 15 seconds; safety net behind send-on-commit; no-op while mail is off |
 | `AFH_JOB_DAILY_DIGEST`, `AFH_JOB_WEEKLY_DIGEST` | `MAIL_ENABLED = Y` | daily 06:00, Monday 06:00 |
 | `AFH_JOB_RETENTION` | after the retention policy is agreed | daily 02:00; **previews only** until `RETENTION_JOB_ARMED = Y` |
 

@@ -121,6 +121,10 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
   -- increments delivery_attempts (<= MAIL_MAX_RETRIES) and requeues, permanent failure ->
   -- FAILED + integration MAIL event. Commits per row (job context).
   PROCEDURE process_mail_queue(p_max_rows IN PLS_INTEGER DEFAULT 200);
+  -- Entry point of the one-off job that a queued mail starts when its transaction commits.
+  -- process_mail_queue that records a failure instead of raising it, so the one-off job is not
+  -- retried by the database; AFH_JOB_MAIL_WORKER is the retry.
+  PROCEDURE send_now;
   -- Admin: put a FAILED e-mail back on the queue (attempts reset); audits NOTIFICATION_REQUEUED.
   PROCEDURE requeue(p_notification_id IN NUMBER);
 

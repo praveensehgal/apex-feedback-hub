@@ -1,9 +1,9 @@
 -- =============================================================================
--- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.72
+-- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.73
 -- Product version stays 0.1.1. Run as the product schema (AFH) with SQLcl or SQL*Plus
 -- from this directory:
---     cd database/upgrades/r1.0.72 && sql afh@<db> @upgrade.sql
--- Safe on 1.0.66 to 1.0.71, and safe to run again. Commits at the end.
+--     cd database/upgrades/r1.0.73 && sql afh@<db> @upgrade.sql
+-- Safe on 1.0.66 to 1.0.72, and safe to run again. Commits at the end.
 -- =============================================================================
 SET DEFINE OFF
 SET VERIFY OFF
@@ -13,7 +13,7 @@ SET ECHO OFF
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 WHENEVER OSERROR  EXIT FAILURE ROLLBACK
 
-PROMPT ==== APEX Feedback Hub database changes for Release 1.0.72
+PROMPT ==== APEX Feedback Hub database changes for Release 1.0.73
 DECLARE
   l_version afh_install_config.config_value%TYPE;
   l_cnt     PLS_INTEGER;
@@ -54,6 +54,8 @@ PROMPT ---- seed
 @@../../seed/30_workflow.sql
 @@../../seed/40_templates.sql
 COMMIT;
+PROMPT ---- jobs
+@@../../jobs/AFH_JOB_MAIL_WORKER.sql
 PROMPT ---- verify
 DECLARE
   l_invalid PLS_INTEGER;
@@ -66,6 +68,28 @@ DECLARE
     END IF;
     DBMS_OUTPUT.put_line('ok: ' || p_what);
   END check_that;
+
+  -- A hardened database may revoke DBMS_JOB from PUBLIC. The product still works: mail then waits
+  -- for the 15-second worker instead of leaving on commit. Nothing is committed here.
+  FUNCTION on_commit_state RETURN VARCHAR2 IS
+    l_job NUMBER;
+  BEGIN
+    EXECUTE IMMEDIATE 'BEGIN sys.dbms_job.submit(:job, :what); END;' USING OUT l_job, IN 'NULL;';
+    ROLLBACK;
+    RETURN 'ok: mail is sent on commit';
+  EXCEPTION
+    WHEN OTHERS THEN
+      ROLLBACK;
+      RETURN 'NOTE: mail waits up to 15 seconds; a DBA can run GRANT EXECUTE ON sys.dbms_job TO ' || USER || ' (' || SUBSTR(SQLERRM, 1, 120) || ')';
+  END on_commit_state;
+
+  FUNCTION worker_state RETURN VARCHAR2 IS
+    l_text VARCHAR2(200);
+  BEGIN
+    SELECT repeat_interval || ', enabled ' || enabled INTO l_text
+      FROM user_scheduler_jobs WHERE job_name = 'AFH_JOB_MAIL_WORKER';
+    RETURN l_text;
+  END worker_state;
 
   FUNCTION row_count(p_check IN VARCHAR2) RETURN PLS_INTEGER IS
     l_cnt PLS_INTEGER;
@@ -97,6 +121,8 @@ BEGIN
   check_that(row_count('WAITING') = 1, 'workload counts tickets waiting on the reporter');
   DBMS_OUTPUT.put_line('ok: Act As mode ' || afh_security_int_pkg.act_as_mode
     || ', lock ' || CASE WHEN afh_security_pkg.config_yn('ACT_AS_PERMITTED', 'N') = 'Y' THEN 'open' ELSE 'closed' END);
+  DBMS_OUTPUT.put_line(on_commit_state);
+  DBMS_OUTPUT.put_line('ok: mail worker ' || worker_state);
 END;
 /
-PROMPT ==== Release 1.0.72 database changes complete
+PROMPT ==== Release 1.0.73 database changes complete

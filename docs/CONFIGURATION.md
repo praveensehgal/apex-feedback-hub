@@ -111,7 +111,7 @@ Not configuration rows, but set per installation. All are created **disabled** b
 |---|---|---|
 | `AFH_JOB_HANDOFF_PURGE` | hourly | Removes expired launch handoffs |
 | `AFH_JOB_AUTO_CLOSE` | daily 01:00 | Closes resolved tickets older than `AUTO_CLOSE_DAYS` |
-| `AFH_JOB_MAIL_WORKER` | every 2 minutes | Sends queued mail; no-op while `MAIL_ENABLED = N` |
+| `AFH_JOB_MAIL_WORKER` | every 15 seconds | Safety net and retry: mail normally leaves on commit; no-op while `MAIL_ENABLED = N` |
 | `AFH_JOB_DAILY_DIGEST` | daily 06:00 | Daily digest mail |
 | `AFH_JOB_WEEKLY_DIGEST` | Monday 06:00 | Weekly digest mail |
 | `AFH_JOB_RETENTION` | daily 02:00 | Retention run; preview unless `RETENTION_JOB_ARMED = Y` |

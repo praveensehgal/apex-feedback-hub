@@ -68,6 +68,15 @@ CREATE OR REPLACE PACKAGE afh_notification_int_pkg AUTHID DEFINER AS
   -- Never raises; the caller commits.
   PROCEDURE deliver_one(p_notification_id IN NUMBER, p_max_retries IN PLS_INTEGER);
   PROCEDURE mark_skipped_disabled(p_notification_id IN NUMBER);
+  -- Start afh_notification_pkg.send_now when the current transaction commits (a transactional
+  -- one-off job: no commit, no send). One request per transaction; nothing while mail is off.
+  -- Never raises: without it the timed AFH_JOB_MAIL_WORKER sends the mail.
+  PROCEDURE request_send;
+  -- TRUE when mail this product committed to the APEX queue has not been attempted yet.
+  FUNCTION has_unpushed_mail RETURN BOOLEAN;
+  -- Ask APEX to deliver its mail queue now. Call only after the mail is committed: the run
+  -- this starts cannot see uncommitted mail, which would then wait for APEX's 5-minute job.
+  PROCEDURE push_apex_queue;
   -- SENT e-mails whose APEX_MAIL_LOG row carries a relay error become FAILED (with the reason).
   PROCEDURE reconcile_relay(p_max_rows IN PLS_INTEGER DEFAULT 500);
   -- Build the digest mail for one recipient and mark the NEW DIGEST rows DIGESTED
