@@ -35,6 +35,9 @@ SELECT p.ticket_id,
   JOIN afh_tickets t       ON t.ticket_id = p.ticket_id
   JOIN afh_applications a  ON a.application_id = t.application_id
   LEFT JOIN afh_workflow_statuses s ON s.status_code = t.status_code
- WHERE t.is_archived = 'N';
+ WHERE t.is_archived = 'N'
+   -- OWN_TICKETS_ONLY (Jira JF-158): a ticket viewed before the setting was switched on
+   AND ((SELECT afh_security_pkg.sees_all_tickets_yn FROM dual) = 'Y'
+        OR afh_security_pkg.ticket_visible_yn(t.ticket_id) = 'Y');
 
 COMMENT ON TABLE afh_v_my_work_recent IS 'Recently viewed (source VIEWED, from afh_ticket_views) and recently changed (source CHANGED, last 14 days on tickets the user reports/follows/owns) tickets for the current user; feeds My Work.';

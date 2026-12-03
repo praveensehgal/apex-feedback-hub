@@ -1,10 +1,10 @@
 -- =============================================================================
--- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.74
+-- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.75
 -- Product version stays 0.1.1. Run as the product schema (AFH) with SQLcl or SQL*Plus
 -- from this directory:
---     cd database/upgrades/r1.0.74 && sql afh@<db> @upgrade.sql
--- Safe on 1.0.66 to 1.0.73, and safe to run again. Commits at the end.
--- Release 1.0.74 also needs the application import (pages 1, 2, 50, 60, 200, 600 and new 602).
+--     cd database/upgrades/r1.0.75 && sql afh@<db> @upgrade.sql
+-- Safe on 1.0.66 to 1.0.74, and safe to run again. Commits at the end.
+-- Release 1.0.74/1.0.75 also need the application import (pages 1, 2, 50, 60, 200, 600 and new 602).
 -- =============================================================================
 SET DEFINE OFF
 SET VERIFY OFF
@@ -14,7 +14,7 @@ SET ECHO OFF
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 WHENEVER OSERROR  EXIT FAILURE ROLLBACK
 
-PROMPT ==== APEX Feedback Hub database changes for Release 1.0.74
+PROMPT ==== APEX Feedback Hub database changes for Release 1.0.75
 DECLARE
   l_version afh_install_config.config_value%TYPE;
   l_cnt     PLS_INTEGER;
@@ -46,6 +46,9 @@ PROMPT ---- views
 @@../../views/AFH_V_MY_NOTIFICATIONS.sql
 @@../../views/AFH_V_TICKET_SEARCH.sql
 @@../../views/AFH_V_TICKET_DETAIL.sql
+@@../../views/AFH_V_TICKET_QUEUE.sql
+@@../../views/AFH_V_MY_WORK_RECENT.sql
+@@../../views/AFH_V_HEALTH_RECENT.sql
 PROMPT ---- package bodies
 @@../../package_bodies/AFH_SECURITY_INT_PKG.pkb
 @@../../package_bodies/AFH_SECURITY_PKG.pkb
@@ -145,4 +148,4 @@ BEGIN
   DBMS_OUTPUT.put_line('ok: mail worker ' || worker_state);
 END;
 /
-PROMPT ==== Release 1.0.74 database changes complete
+PROMPT ==== Release 1.0.75 database changes complete

@@ -73,5 +73,8 @@ SELECT t.ticket_id,
   LEFT JOIN afh_users own ON own.user_id = t.owner_user_id
   LEFT JOIN afh_releases r ON r.release_id = t.release_id
  WHERE t.is_archived = 'N'
-   AND s.is_terminal = 'N';
+   AND s.is_terminal = 'N'
+   -- OWN_TICKETS_ONLY (Jira JF-158): Application Health lists these to every signed-in user
+   AND ((SELECT afh_security_pkg.sees_all_tickets_yn FROM dual) = 'Y'
+        OR afh_security_pkg.ticket_visible_yn(t.ticket_id) = 'Y');
 COMMENT ON TABLE afh_v_ticket_queue IS 'Open tickets with labels, ages, counts and current-user flags for the Developer Workbench';
