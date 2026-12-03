@@ -136,7 +136,7 @@ wwv_flow_imp_page.create_page_item(
 ,p_display_as=>'NATIVE_TEXT_FIELD'
 ,p_cSize=>60
 ,p_cMaxlength=>4000
-,p_display_when=>'NVL(:P600_DATA_TYPE, ''TEXT'') <> ''YN'''
+,p_display_when=>'NVL(:P600_DATA_TYPE, ''TEXT'') NOT IN (''YN'', ''CHOICE'')'
 ,p_display_when2=>'PLSQL'
 ,p_display_when_type=>'EXPRESSION'
 ,p_field_template=>3031561666792084173
@@ -169,6 +169,26 @@ wwv_flow_imp_page.create_page_item(
   'on_value', 'Y',
   'use_defaults', 'N')).to_clob
 );
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(70900000000002150)
+,p_name=>'P600_VALUE_CHOICE'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>60
+,p_item_plug_id=>wwv_flow_imp.id(70900000000002010)
+,p_prompt=>'Value'
+,p_display_as=>'NATIVE_SELECT_LIST'
+,p_lov=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'SELECT column_value AS d, column_value AS r',
+'  FROM TABLE(apex_string.split(afh_security_pkg.config_choices(:P600_CONFIG_KEY), '':''))'))
+,p_display_when=>':P600_DATA_TYPE = ''CHOICE'''
+,p_display_when2=>'PLSQL'
+,p_display_when_type=>'EXPRESSION'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'page_action_on_selection', 'NONE')).to_clob
+);
 wwv_flow_imp_page.create_page_da_event(
  p_id=>wwv_flow_imp.id(70900000000002100)
 ,p_name=>'Cancel dialog'
@@ -195,7 +215,9 @@ wwv_flow_imp_page.create_page_process(
 ,p_process_name=>'Save value'
 ,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
 'DECLARE',
-'  l_value VARCHAR2(4000) := CASE WHEN :P600_DATA_TYPE = ''YN'' THEN :P600_VALUE_YN ELSE :P600_VALUE END;',
+'  l_value VARCHAR2(4000) := CASE :P600_DATA_TYPE WHEN ''YN'' THEN :P600_VALUE_YN',
+'                                                 WHEN ''CHOICE'' THEN :P600_VALUE_CHOICE',
+'                                                 ELSE :P600_VALUE END;',
 '  l_secret VARCHAR2(1);',
 'BEGIN',
 '  SELECT is_secret INTO l_secret FROM afh_v_config_summary WHERE config_key = :P600_CONFIG_KEY;',
@@ -237,6 +259,9 @@ wwv_flow_imp_page.create_page_process(
 '   WHERE config_key = :P600_CONFIG_KEY AND is_editable = ''Y'';',
 '  IF :P600_DATA_TYPE = ''YN'' THEN',
 '    :P600_VALUE_YN := NVL(:P600_VALUE, ''N'');',
+'  END IF;',
+'  IF :P600_DATA_TYPE = ''CHOICE'' THEN',
+'    :P600_VALUE_CHOICE := :P600_VALUE;',
 '  END IF;',
 'END;'))
 ,p_process_clob_language=>'PLSQL'

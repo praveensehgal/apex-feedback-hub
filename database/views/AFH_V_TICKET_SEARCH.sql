@@ -59,7 +59,10 @@ SELECT t.ticket_id,
   LEFT JOIN afh_classification_values im ON im.class_type = 'IMPACT'   AND im.value_code = t.impact_code
   LEFT JOIN afh_users ru          ON ru.user_id = t.reporter_user_id
   LEFT JOIN afh_users au          ON au.user_id = t.assignee_user_id
-  LEFT JOIN afh_releases rel      ON rel.release_id = t.release_id;
+  LEFT JOIN afh_releases rel      ON rel.release_id = t.release_id
+-- OWN_TICKETS_ONLY (Jira JF-158)
+ WHERE ((SELECT afh_security_pkg.sees_all_tickets_yn FROM dual) = 'Y'
+        OR afh_security_pkg.ticket_visible_yn(t.ticket_id) = 'Y');
 
 COMMENT ON TABLE afh_v_ticket_search IS 'One row per ticket with public display facts, counts and master ticket number for All Feedback / search (Page 2).';
 

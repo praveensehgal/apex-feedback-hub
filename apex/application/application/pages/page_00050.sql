@@ -345,7 +345,7 @@ wwv_flow_imp_page.create_page_process(
 '  :G_UNREAD_COUNT     := afh_notification_pkg.unread_count;',
 '  :P50_NOTIFICATION_ID := NULL;',
 '  IF l_url IS NOT NULL THEN',
-'    l_url := REPLACE(REPLACE(l_url, ''&APP_ID.'', :APP_ID), ''&SESSION.'', :APP_SESSION);',
+'    -- link_target is already resolved for this session by afh_v_my_notifications (Jira JF-162)',
 '    apex_util.redirect_url(apex_util.prepare_url(l_url));',
 '  END IF;',
 'END;'))

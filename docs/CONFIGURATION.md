@@ -12,7 +12,8 @@ COMMIT;
 
 Keys marked *installer* are maintained by the install and upgrade scripts and are not editable from
 the UI. Keys marked *per tier* normally differ between DEV, TEST and PROD. Types: `TEXT`, `NUMBER`,
-`YN` (`Y`/`N`), `URL`, `COLOR` (hex), `LIST` (comma-separated).
+`YN` (`Y`/`N`), `URL`, `COLOR` (hex), `LIST` (comma-separated), `CHOICE` (one of a fixed set, offered
+as a drop-down on page 60).
 
 ## Product and branding
 
@@ -100,8 +101,24 @@ page 11 *Open Ticket*, so `BASE_URL` and `FEEDBACK_APP_ID` must both be set.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `ACT_AS_MODE` | TEXT | `OFF` | `OFF`, `ADMIN` (administrators only) or `ALL` (every signed-in user). An administrator sets it on page 60. Stays `OFF` while the lock below is `N` |
+| `ACT_AS_MODE` | CHOICE | `OFF` | `OFF`, `ADMIN` (administrators only) or `ALL` (every signed-in user). An administrator sets it on page 60. Stays `OFF` while the lock below is `N` |
 | `ACT_AS_PERMITTED` | YN | `N` | Lock. **Keep `N` in production.** Not editable from the UI; a test environment sets `Y` by SQL. *Per tier* |
+
+## Visibility
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `OWN_TICKETS_ONLY` | YN | `N` | `Y`: a user without a developer, application owner or administrator role sees and opens only tickets they reported, are assigned, follow or have an open task on. Enforced in the database (All Feedback, search, the ticket page and its links), not only by hiding the menu |
+| `SOURCE_LINK_AUDIENCE` | CHOICE | `ALL` | Who sees "Open the page this was reported from" on a ticket: `ALL`, `DEVELOPER` (developers, application owners and administrators), `ADMIN` or `NOBODY` |
+
+### Menu
+
+Administration → Menu lists the main menu entries (My Work, All Feedback, Application Health,
+Developer Workbench, Releases, Notifications). For each, an administrator chooses who sees it
+(everyone signed in, developers and above, application owners and administrators, administrators
+only) and whether it is shown at all. Administration and its pages cannot be changed here. An
+entry changed on this page keeps its values across upgrades. Hiding an entry hides only the link;
+use `OWN_TICKETS_ONLY` to limit which tickets a user can open.
 
 ## Scheduler jobs
 

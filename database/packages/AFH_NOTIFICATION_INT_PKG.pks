@@ -60,6 +60,9 @@ CREATE OR REPLACE PACKAGE afh_notification_int_pkg AUTHID DEFINER AS
   FUNCTION ticket_link(p_ticket_id IN NUMBER) RETURN VARCHAR2;
   -- Relative in-app link for afh_notifications.link_target.
   FUNCTION in_app_link(p_ticket_no IN VARCHAR2) RETURN VARCHAR2;
+  -- The stored in-app link with its application and session tokens filled in (AFH_V_MY_NOTIFICATIONS).
+  -- Unchanged when there is no application id (outside an APEX session).
+  FUNCTION resolve_link(p_link IN VARCHAR2, p_app_id IN VARCHAR2, p_session IN VARCHAR2) RETURN VARCHAR2;
   FUNCTION product_name RETURN VARCHAR2;
 
   -- ----------------------------------------------------------------- delivery

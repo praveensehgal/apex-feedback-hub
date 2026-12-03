@@ -96,6 +96,9 @@ CREATE OR REPLACE PACKAGE afh_workflow_pkg AUTHID DEFINER AS
   -- Facts still missing on the ticket for a transition (comma list) — lets Page 10 explain
   -- why a button is disabled. NULL when nothing is missing.
   FUNCTION missing_facts(p_ticket_id IN NUMBER, p_to_status_code IN VARCHAR2) RETURN VARCHAR2;
+  -- Where a More Information ticket goes when the reporter answers: the status the question
+  -- was asked from when that return is switched on, else Under Review, else In Progress.
+  FUNCTION resume_status(p_ticket_id IN NUMBER) RETURN VARCHAR2;
 
   -- ----------------------------------------------------------------- duplicate merge (spec §16)
   -- Authorization can_merge on both tickets. Validates distinct tickets, visible scope, no
@@ -123,6 +126,9 @@ CREATE OR REPLACE PACKAGE afh_workflow_pkg AUTHID DEFINER AS
     p_due_date       IN TIMESTAMP WITH LOCAL TIME ZONE DEFAULT NULL,
     p_related_id     IN NUMBER DEFAULT NULL) RETURN NUMBER;
   PROCEDURE complete_task(p_task_id IN NUMBER);                -- task owner, developer+, or package code
+  -- Done on My Work. As complete_task, but an information request is refused: the reporter answers
+  -- it with a comment on the ticket, which completes the task and moves the ticket on (Jira JF-159).
+  PROCEDURE complete_my_task(p_task_id IN NUMBER);
   PROCEDURE cancel_open_tasks(p_ticket_id IN NUMBER, p_task_type_code IN VARCHAR2 DEFAULT NULL);
   FUNCTION open_task_id(p_ticket_id IN NUMBER, p_task_type_code IN VARCHAR2, p_user_id IN NUMBER DEFAULT NULL) RETURN NUMBER;
 

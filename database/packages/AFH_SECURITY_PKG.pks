@@ -107,7 +107,11 @@ CREATE OR REPLACE PACKAGE afh_security_pkg AUTHID DEFINER AS
   FUNCTION audience_yn(p_audience_code IN VARCHAR2) RETURN VARCHAR2;
 
   -- ----------------------------------------------------------------- ticket-scoped permissions (spec §9.2)
-  FUNCTION can_view_ticket(p_ticket_id IN NUMBER) RETURN BOOLEAN;           -- any authenticated user (public tickets)
+  FUNCTION can_view_ticket(p_ticket_id IN NUMBER) RETURN BOOLEAN;           -- authenticated and ticket_visible_yn (OWN_TICKETS_ONLY)
+  FUNCTION sees_all_tickets_yn RETURN VARCHAR2;                             -- see afh_security_int_pkg
+  FUNCTION ticket_visible_yn(p_ticket_id IN NUMBER) RETURN VARCHAR2;
+  FUNCTION source_link_visible_yn RETURN VARCHAR2;                          -- SOURCE_LINK_AUDIENCE
+  FUNCTION config_choices(p_key IN VARCHAR2) RETURN VARCHAR2;               -- CHOICE settings: 'A:B:C'
   FUNCTION can_view_restricted(p_ticket_id IN NUMBER) RETURN BOOLEAN;       -- raw context / restricted files / internal notes
   FUNCTION can_add_internal_note(p_ticket_id IN NUMBER) RETURN BOOLEAN;
   FUNCTION can_classify(p_ticket_id IN NUMBER) RETURN BOOLEAN;              -- official type/severity/priority/impact
@@ -136,6 +140,7 @@ CREATE OR REPLACE PACKAGE afh_security_pkg AUTHID DEFINER AS
   FUNCTION config_yn(p_key IN VARCHAR2, p_default IN VARCHAR2 DEFAULT 'N') RETURN VARCHAR2;
   -- Admin only; audits CONFIG_CHANGED with before/after (secret keys redacted).
   PROCEDURE set_config(p_key IN VARCHAR2, p_value IN VARCHAR2);
+  PROCEDURE set_nav_entry(p_entry_code IN VARCHAR2, p_audience_code IN VARCHAR2, p_is_active IN VARCHAR2);  -- admin; see afh_security_int_pkg
 
   -- ----------------------------------------------------------------- user and role administration (admin only)
   PROCEDURE update_user(p_user_id IN NUMBER, p_display_name IN VARCHAR2, p_email IN VARCHAR2);

@@ -102,7 +102,8 @@ CREATE OR REPLACE PACKAGE BODY afh_comment_pkg AS
   END notify_mentions;
 
   -- Spec §17: a public reply by the reporter while MORE_INFO completes the response task
-  -- and returns the ticket to UNDER_REVIEW in the same transaction.
+  -- and returns the ticket, in the same transaction, to the status the question was asked from
+  -- (afh_workflow_pkg.resume_status; Under Review unless that is switched off).
   PROCEDURE handle_reporter_response(p_ticket_id IN NUMBER, p_assignee_id IN NUMBER, p_owner_id IN NUMBER,
                                      p_body IN CLOB) IS
     l_task_id NUMBER;
@@ -112,7 +113,7 @@ CREATE OR REPLACE PACKAGE BODY afh_comment_pkg AS
       EXIT WHEN l_task_id IS NULL;
       afh_workflow_pkg.complete_task(l_task_id);
     END LOOP;
-    afh_workflow_pkg.system_transition(p_ticket_id, afh_workflow_pkg.c_st_review, 'Reporter responded');
+    afh_workflow_pkg.system_transition(p_ticket_id, afh_workflow_pkg.resume_status(p_ticket_id), 'Reporter responded');
     afh_notification_pkg.raise_event(
       p_event_code     => afh_notification_pkg.c_ev_info_response,
       p_ticket_id      => p_ticket_id,

@@ -21,7 +21,8 @@ SELECT t.ticket_id,
        e.label                            AS env_label,
        t.page_id,
        t.page_name,
-       t.source_url,
+       CASE WHEN (SELECT afh_security_pkg.source_link_visible_yn FROM dual) = 'Y'
+            THEN t.source_url END AS source_url,   -- SOURCE_LINK_AUDIENCE (Jira JF-161)
        t.app_version,
        t.category_id,
        c.label                            AS category_label,
@@ -108,7 +109,10 @@ SELECT t.ticket_id,
                FROM afh_ticket_relations dr
               WHERE dr.relation_code = 'DUPLICATE_OF' AND dr.is_active = 'Y'
               GROUP BY dr.source_ticket_id) dup ON dup.source_ticket_id = t.ticket_id
-  LEFT JOIN afh_tickets mt ON mt.ticket_id = dup.target_ticket_id;
+  LEFT JOIN afh_tickets mt ON mt.ticket_id = dup.target_ticket_id
+-- OWN_TICKETS_ONLY (Jira JF-158)
+ WHERE ((SELECT afh_security_pkg.sees_all_tickets_yn FROM dual) = 'Y'
+        OR afh_security_pkg.ticket_visible_yn(t.ticket_id) = 'Y');
 
 COMMENT ON TABLE afh_v_ticket_detail IS 'Ticket Detail (Page 10) header: ticket facts, labels, counts, latest capture result codes, and duplicate master. No restricted values.';
 

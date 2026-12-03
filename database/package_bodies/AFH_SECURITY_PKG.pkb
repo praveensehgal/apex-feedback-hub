@@ -526,8 +526,29 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
 
   FUNCTION can_view_ticket(p_ticket_id IN NUMBER) RETURN BOOLEAN IS
   BEGIN
-    RETURN ticket_app(p_ticket_id) IS NOT NULL AND is_authenticated;
+    RETURN ticket_app(p_ticket_id) IS NOT NULL AND is_authenticated
+       AND afh_security_int_pkg.ticket_visible_yn(p_ticket_id) = 'Y';
   END can_view_ticket;
+
+  FUNCTION sees_all_tickets_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN afh_security_int_pkg.sees_all_tickets_yn;
+  END sees_all_tickets_yn;
+
+  FUNCTION ticket_visible_yn(p_ticket_id IN NUMBER) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN afh_security_int_pkg.ticket_visible_yn(p_ticket_id);
+  END ticket_visible_yn;
+
+  FUNCTION source_link_visible_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN afh_security_int_pkg.source_link_visible_yn;
+  END source_link_visible_yn;
+
+  FUNCTION config_choices(p_key IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN afh_security_int_pkg.config_choices(p_key);
+  END config_choices;
 
   FUNCTION can_view_restricted(p_ticket_id IN NUMBER) RETURN BOOLEAN IS
     l_app NUMBER := ticket_app(p_ticket_id);
@@ -744,6 +765,11 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
   BEGIN
     afh_security_int_pkg.set_config(p_key, p_value);
   END set_config;
+
+  PROCEDURE set_nav_entry(p_entry_code IN VARCHAR2, p_audience_code IN VARCHAR2, p_is_active IN VARCHAR2) IS
+  BEGIN
+    afh_security_int_pkg.set_nav_entry(p_entry_code, p_audience_code, p_is_active);
+  END set_nav_entry;
 
   -- =========================================================== user & role administration
   -- Admin mutations; implemented in afh_security_int_pkg (file-size rule).

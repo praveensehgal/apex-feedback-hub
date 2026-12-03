@@ -1,9 +1,10 @@
 -- =============================================================================
--- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.73
+-- APEX Feedback Hub - database changes from application Release 1.0.66 to 1.0.74
 -- Product version stays 0.1.1. Run as the product schema (AFH) with SQLcl or SQL*Plus
 -- from this directory:
---     cd database/upgrades/r1.0.73 && sql afh@<db> @upgrade.sql
--- Safe on 1.0.66 to 1.0.72, and safe to run again. Commits at the end.
+--     cd database/upgrades/r1.0.74 && sql afh@<db> @upgrade.sql
+-- Safe on 1.0.66 to 1.0.73, and safe to run again. Commits at the end.
+-- Release 1.0.74 also needs the application import (pages 1, 2, 50, 60, 200, 600 and new 602).
 -- =============================================================================
 SET DEFINE OFF
 SET VERIFY OFF
@@ -13,7 +14,7 @@ SET ECHO OFF
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 WHENEVER OSERROR  EXIT FAILURE ROLLBACK
 
-PROMPT ==== APEX Feedback Hub database changes for Release 1.0.73
+PROMPT ==== APEX Feedback Hub database changes for Release 1.0.74
 DECLARE
   l_version afh_install_config.config_value%TYPE;
   l_cnt     PLS_INTEGER;
@@ -30,15 +31,21 @@ BEGIN
   END IF;
 END;
 /
+PROMPT ---- constraints
+@@../../constraints/AFH_INSTALL_CONFIG_cons.sql
 PROMPT ---- package specifications
 @@../../packages/AFH_SECURITY_PKG.pks
 @@../../packages/AFH_SECURITY_INT_PKG.pks
 @@../../packages/AFH_NOTIFICATION_PKG.pks
 @@../../packages/AFH_NOTIFICATION_INT_PKG.pks
+@@../../packages/AFH_WORKFLOW_PKG.pks
 PROMPT ---- views
 @@../../views/AFH_V_NAV_ENTRIES.sql
 @@../../views/AFH_V_NOTIFICATION_PREFS.sql
 @@../../views/AFH_V_WORKLOAD.sql
+@@../../views/AFH_V_MY_NOTIFICATIONS.sql
+@@../../views/AFH_V_TICKET_SEARCH.sql
+@@../../views/AFH_V_TICKET_DETAIL.sql
 PROMPT ---- package bodies
 @@../../package_bodies/AFH_SECURITY_INT_PKG.pkb
 @@../../package_bodies/AFH_SECURITY_PKG.pkb
@@ -47,12 +54,14 @@ PROMPT ---- package bodies
 @@../../package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
 @@../../package_bodies/AFH_NOTIFICATION_PKG.pkb
 @@../../package_bodies/AFH_WORKFLOW_INT_PKG.pkb
+@@../../package_bodies/AFH_WORKFLOW_PKG.pkb
 @@../../package_bodies/AFH_COMMENT_PKG.pkb
 @@../../package_bodies/AFH_UI_PKG.pkb
 PROMPT ---- seed
 @@../../seed/10_config.sql
 @@../../seed/30_workflow.sql
 @@../../seed/40_templates.sql
+@@../../seed/50_navigation.sql
 COMMIT;
 PROMPT ---- jobs
 @@../../jobs/AFH_JOB_MAIL_WORKER.sql
@@ -97,6 +106,13 @@ DECLARE
     IF p_check = 'REJECT_NEW' THEN
       SELECT COUNT(*) INTO l_cnt FROM afh_workflow_transitions
        WHERE from_status_code = 'NEW' AND to_status_code = 'REJECTED' AND is_active = 'Y' AND reason_required = 'Y';
+    ELSIF p_check = 'SHORT_FLOW' THEN
+      SELECT COUNT(*) INTO l_cnt FROM afh_workflow_transitions
+       WHERE (from_status_code, to_status_code) IN (('NEW', 'IN_PROGRESS'), ('NEW', 'RESOLVED'), ('NEW', 'MORE_INFO'),
+                                                     ('IN_PROGRESS', 'MORE_INFO'), ('MORE_INFO', 'IN_PROGRESS'), ('MORE_INFO', 'RESOLVED'));
+    ELSIF p_check = 'SETTINGS' THEN
+      SELECT COUNT(*) INTO l_cnt FROM afh_install_config
+       WHERE config_key IN ('OWN_TICKETS_ONLY', 'SOURCE_LINK_AUDIENCE');
     ELSIF p_check = 'WAITING' THEN
       SELECT COUNT(*) INTO l_cnt FROM user_tab_columns WHERE table_name = 'AFH_V_WORKLOAD' AND column_name = 'WAITING_COUNT';
     ELSE
@@ -119,10 +135,14 @@ BEGIN
   check_that(afh_notification_pkg.is_important_event('REJECTION'), 'rejection is an Important event');
   check_that(afh_notification_pkg.is_important_event('INFO_RESPONSE'), 'the answer to an information request is an Important event');
   check_that(row_count('WAITING') = 1, 'workload counts tickets waiting on the reporter');
+  check_that(row_count('SHORT_FLOW') = 6, 'short workflow: six new transitions');
+  check_that(row_count('SETTINGS') = 2, 'settings OWN_TICKETS_ONLY and SOURCE_LINK_AUDIENCE');
+  DBMS_OUTPUT.put_line('ok: OWN_TICKETS_ONLY ' || NVL(afh_security_pkg.config_value('OWN_TICKETS_ONLY'), 'N')
+    || ', SOURCE_LINK_AUDIENCE ' || NVL(afh_security_pkg.config_value('SOURCE_LINK_AUDIENCE'), 'ALL'));
   DBMS_OUTPUT.put_line('ok: Act As mode ' || afh_security_int_pkg.act_as_mode
     || ', lock ' || CASE WHEN afh_security_pkg.config_yn('ACT_AS_PERMITTED', 'N') = 'Y' THEN 'open' ELSE 'closed' END);
   DBMS_OUTPUT.put_line(on_commit_state);
   DBMS_OUTPUT.put_line('ok: mail worker ' || worker_state);
 END;
 /
-PROMPT ==== Release 1.0.73 database changes complete
+PROMPT ==== Release 1.0.74 database changes complete

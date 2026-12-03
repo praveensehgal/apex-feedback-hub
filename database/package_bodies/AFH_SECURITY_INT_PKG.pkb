@@ -33,6 +33,47 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
   END checked_act_as_mode;
 
   -- =========================================================== configuration
+  FUNCTION config_choices(p_key IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN CASE UPPER(TRIM(p_key))
+             WHEN 'ACT_AS_MODE'          THEN c_act_as_off || ':' || c_act_as_admin || ':' || c_act_as_all
+             WHEN 'SOURCE_LINK_AUDIENCE' THEN 'ALL:DEVELOPER:ADMIN:NOBODY'
+           END;
+  END config_choices;
+
+  FUNCTION sees_all_tickets_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN CASE WHEN afh_security_pkg.config_yn('OWN_TICKETS_ONLY', 'N') <> 'Y'
+                  OR afh_security_pkg.is_developer_or_above THEN 'Y' ELSE 'N' END;
+  END sees_all_tickets_yn;
+
+  FUNCTION ticket_visible_yn(p_ticket_id IN NUMBER) RETURN VARCHAR2 IS
+    l_me  NUMBER := afh_security_pkg.current_user_id;
+    l_cnt PLS_INTEGER;
+  BEGIN
+    IF sees_all_tickets_yn = 'Y' THEN
+      RETURN 'Y';
+    END IF;
+    SELECT COUNT(*) INTO l_cnt
+      FROM afh_tickets t
+     WHERE t.ticket_id = p_ticket_id
+       AND (t.reporter_user_id = l_me OR t.assignee_user_id = l_me
+            OR EXISTS (SELECT 1 FROM afh_followers f WHERE f.ticket_id = t.ticket_id AND f.user_id = l_me)
+            OR EXISTS (SELECT 1 FROM afh_tasks k
+                        WHERE k.ticket_id = t.ticket_id AND k.user_id = l_me AND k.state_code = 'OPEN'));
+    RETURN CASE WHEN l_cnt > 0 THEN 'Y' ELSE 'N' END;
+  END ticket_visible_yn;
+
+  FUNCTION source_link_visible_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN CASE NVL(UPPER(TRIM(afh_security_pkg.config_value('SOURCE_LINK_AUDIENCE'))), 'ALL')
+             WHEN 'NOBODY'    THEN 'N'
+             WHEN 'ADMIN'     THEN afh_security_pkg.is_admin_yn
+             WHEN 'DEVELOPER' THEN CASE WHEN afh_security_pkg.is_developer_or_above THEN 'Y' ELSE 'N' END
+             ELSE 'Y'
+           END;
+  END source_link_visible_yn;
+
   PROCEDURE validate_config_value(p_key IN VARCHAR2, p_data_type IN VARCHAR2, p_value IN VARCHAR2) IS
     l_num NUMBER;
   BEGIN
@@ -47,6 +88,11 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
           WHEN VALUE_ERROR OR INVALID_NUMBER THEN
             afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, p_key || ' must be a number.');
         END;
+      WHEN 'CHOICE' THEN
+        IF INSTR(':' || config_choices(p_key) || ':', ':' || p_value || ':') = 0 THEN
+          afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
+            p_key || ' must be one of ' || REPLACE(config_choices(p_key), ':', ', ') || '.');
+        END IF;
       WHEN 'YN' THEN
         IF p_value NOT IN ('Y', 'N') THEN
           afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, p_key || ' must be Y or N.');
@@ -97,6 +143,9 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
     IF l_row.is_editable = 'N' THEN
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'Setting ' || l_key || ' cannot be changed.');
     END IF;
+    IF l_row.data_type IN ('CHOICE', 'YN') THEN
+      l_value := UPPER(TRIM(p_value));
+    END IF;
     IF l_key = 'ACT_AS_MODE' THEN
       l_value := checked_act_as_mode(p_value);
     END IF;
@@ -111,6 +160,42 @@ CREATE OR REPLACE PACKAGE BODY afh_security_int_pkg AS
       p_summary      => 'Setting ' || l_key || ' changed',
       p_is_public    => 'N');
   END set_config;
+
+  PROCEDURE set_nav_entry(p_entry_code IN VARCHAR2, p_audience_code IN VARCHAR2, p_is_active IN VARCHAR2) IS
+    l_row      afh_nav_entries%ROWTYPE;
+    l_audience VARCHAR2(4000) := UPPER(TRIM(p_audience_code));
+    l_active   VARCHAR2(4000) := UPPER(TRIM(p_is_active));
+  BEGIN
+    afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('change the menu');
+    BEGIN
+      SELECT * INTO l_row FROM afh_nav_entries
+       WHERE entry_code = UPPER(TRIM(p_entry_code)) AND list_code = 'MENU'
+         AND entry_code <> 'ADMIN' AND NVL(parent_entry_code, '-') <> 'ADMIN'
+         FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'This menu entry cannot be changed.');
+    END;
+    IF l_audience IS NULL OR l_audience NOT IN ('AUTHENTICATED', 'DEVELOPER_OR_ABOVE', 'APP_OWNER_OR_ADMIN', 'ADMIN') THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'Unknown audience.');
+    END IF;
+    IF l_active IS NULL OR l_active NOT IN ('Y', 'N') THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'Shown must be Y or N.');
+    END IF;
+    UPDATE afh_nav_entries SET audience_code = l_audience, is_active = l_active
+     WHERE nav_entry_id = l_row.nav_entry_id;
+    afh_audit_pkg.log_event(
+      p_entity_type  => afh_audit_pkg.c_entity_config,
+      p_entity_id    => l_row.nav_entry_id,
+      p_event_code   => 'NAV_CHANGED',
+      p_before_facts => afh_audit_pkg.json_obj(apex_t_varchar2('entry_code', 'audience_code', 'is_active'),
+                                               apex_t_varchar2(l_row.entry_code, l_row.audience_code, l_row.is_active)),
+      p_after_facts  => afh_audit_pkg.json_obj(apex_t_varchar2('entry_code', 'audience_code', 'is_active'),
+                                               apex_t_varchar2(l_row.entry_code, l_audience, l_active)),
+      p_summary      => 'Menu entry ' || l_row.label || ' changed',
+      p_is_public    => 'N');
+  END set_nav_entry;
 
   -- =========================================================== users
   FUNCTION lock_user(p_user_id IN NUMBER) RETURN afh_users%ROWTYPE IS

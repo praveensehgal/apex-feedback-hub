@@ -92,6 +92,7 @@ prompt --install
 @@application/pages/page_00400.sql
 @@application/pages/page_00401.sql
 @@application/pages/page_00600.sql
+@@application/pages/page_00602.sql
 @@application/pages/page_00610.sql
 @@application/pages/page_00611.sql
 @@application/pages/page_00620.sql

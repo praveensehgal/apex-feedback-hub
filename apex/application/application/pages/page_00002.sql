@@ -57,11 +57,13 @@ wwv_flow_imp_page.create_page_plug(
 '       s.description_excerpt,',
 '       0 AS search_rank',
 '  FROM afh_v_ticket_search s',
-' WHERE :P2_SEARCH IS NULL',
-'    OR s.ticket_id IN (SELECT column_value FROM TABLE(CAST(afh_search_pkg.search_ticket_ids(:P2_SEARCH) AS apex_t_number)))',
+' WHERE (:P2_SEARCH IS NULL',
+'        OR s.ticket_id IN (SELECT column_value FROM TABLE(CAST(afh_search_pkg.search_ticket_ids(:P2_SEARCH) AS apex_t_number))))',
+'   AND (:P2_CREATED_FROM IS NULL OR s.submitted_at >= TO_DATE(:P2_CREATED_FROM, ''DD-MON-YYYY''))',
+'   AND (:P2_CREATED_TO IS NULL OR s.submitted_at < TO_DATE(:P2_CREATED_TO, ''DD-MON-YYYY'') + 1)',
 ' ORDER BY s.last_activity_at DESC'))
 ,p_plug_source_type=>'NATIVE_CARDS'
-,p_ajax_items_to_submit=>'P2_SEARCH'
+,p_ajax_items_to_submit=>'P2_SEARCH,P2_CREATED_FROM,P2_CREATED_TO'
 ,p_plug_query_num_rows=>24
 ,p_plug_query_no_data_found=>'No tickets match.'
 );
@@ -687,6 +689,73 @@ wwv_flow_imp_page.create_page_item(
 ,p_fc_actions_filter=>true
 ,p_fc_display_as=>'INLINE'
 );
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(70200000000001700)
+,p_name=>'P2_CREATED_FROM'
+,p_item_sequence=>40
+,p_item_plug_id=>wwv_flow_imp.id(70200000000001010)
+,p_prompt=>'Created from'
+,p_format_mask=>'DD-MON-YYYY'
+,p_display_as=>'NATIVE_DATE_PICKER_APEX'
+,p_cSize=>12
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_help_text=>'Tickets created on or after this date.'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'display_as', 'POPUP',
+  'max_date', 'NONE',
+  'min_date', 'NONE',
+  'multiple_months', 'N',
+  'show_time', 'N',
+  'use_defaults', 'Y')).to_clob
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(70200000000001710)
+,p_name=>'P2_CREATED_TO'
+,p_item_sequence=>50
+,p_item_plug_id=>wwv_flow_imp.id(70200000000001010)
+,p_prompt=>'Created to'
+,p_format_mask=>'DD-MON-YYYY'
+,p_display_as=>'NATIVE_DATE_PICKER_APEX'
+,p_cSize=>12
+,p_begin_on_new_line=>'N'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_help_text=>'Tickets created on or before the end of this date.'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'display_as', 'POPUP',
+  'max_date', 'NONE',
+  'min_date', 'NONE',
+  'multiple_months', 'N',
+  'show_time', 'N',
+  'use_defaults', 'Y')).to_clob
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(70200000000001720)
+,p_name=>'P2_F_REPORTER'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>75
+,p_item_plug_id=>wwv_flow_imp.id(70200000000001490)
+,p_prompt=>'Reporter'
+,p_source=>'REPORTER_DISPLAY_NAME'
+,p_source_type=>'FACET_COLUMN'
+,p_display_as=>'NATIVE_CHECKBOX'
+,p_lov_sort_direction=>'ASC'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'number_of_columns', '1')).to_clob
+,p_fc_collapsible=>false
+,p_fc_initial_collapsed=>false
+,p_fc_compute_counts=>true
+,p_fc_show_counts=>true
+,p_fc_zero_count_entries=>'H'
+,p_fc_show_more_count=>7
+,p_fc_filter_values=>true
+,p_fc_sort_by_top_counts=>true
+,p_fc_show_chart=>false
+,p_fc_initial_chart=>false
+,p_fc_actions_filter=>true
+,p_fc_display_as=>'INLINE'
+);
 wwv_flow_imp_page.create_page_computation(
  p_id=>wwv_flow_imp.id(70200000000001460)
 ,p_computation_sequence=>10
@@ -716,6 +785,26 @@ wwv_flow_imp_page.create_page_da_action(
 ,p_affected_elements_type=>'REGION'
 ,p_affected_region_id=>wwv_flow_imp.id(70200000000001480)
 );
+wwv_flow_imp_page.create_page_da_event(
+ p_id=>wwv_flow_imp.id(70200000000001730)
+,p_name=>'Filter by created date'
+,p_event_sequence=>20
+,p_triggering_element_type=>'ITEM'
+,p_triggering_element=>'P2_CREATED_FROM,P2_CREATED_TO'
+,p_bind_type=>'bind'
+,p_execution_type=>'IMMEDIATE'
+,p_bind_event_type=>'change'
+);
+wwv_flow_imp_page.create_page_da_action(
+ p_id=>wwv_flow_imp.id(70200000000001740)
+,p_event_id=>wwv_flow_imp.id(70200000000001730)
+,p_event_result=>'TRUE'
+,p_action_sequence=>10
+,p_execute_on_page_init=>'N'
+,p_action=>'NATIVE_SUBMIT_PAGE'
+,p_attribute_01=>'FILTER'
+,p_attribute_02=>'Y'
+);
 wwv_flow_imp_page.create_page_process(
  p_id=>wwv_flow_imp.id(70200000000001470)
 ,p_process_sequence=>5
@@ -726,7 +815,8 @@ wwv_flow_imp_page.create_page_process(
 'DECLARE',
 '  l_json  CLOB;',
 '  l_items apex_t_varchar2 := apex_t_varchar2(''P2_SEARCH'', ''P2_F_APPLICATION'', ''P2_F_STATUS'', ''P2_F_TYPE'', ''P2_F_ENV'',',
-'                                              ''P2_F_PRIORITY'', ''P2_F_SEVERITY'', ''P2_F_ASSIGNEE'', ''P2_F_RELEASE'', ''P2_F_ARCHIVED'');',
+'                                              ''P2_F_PRIORITY'', ''P2_F_SEVERITY'', ''P2_F_ASSIGNEE'', ''P2_F_RELEASE'', ''P2_F_ARCHIVED'',',
+'                                              ''P2_F_REPORTER'', ''P2_CREATED_FROM'', ''P2_CREATED_TO'');',
 'BEGIN',
 '  SELECT filter_json INTO l_json FROM afh_v_saved_filters WHERE saved_filter_id = :P2_SAVED_FILTER_ID;',
 '  apex_json.parse(l_json);',

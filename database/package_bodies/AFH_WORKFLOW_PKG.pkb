@@ -19,14 +19,65 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
   END ticket_row;
 
   -- ------------------------------------------------------------------ transitions
+  -- Defined with record_test_result below.
+  PROCEDURE record_result(
+    p_test_result_id IN NUMBER,
+    p_result_code    IN VARCHAR2,
+    p_notes          IN CLOB,
+    p_row_version    IN NUMBER,
+    p_payload        IN t_payload);
+
+  -- Newest open test request of a ticket, or NULL.
+  FUNCTION pending_test_id(p_ticket_id IN NUMBER) RETURN NUMBER IS
+    l_id NUMBER;
+  BEGIN
+    SELECT MAX(test_result_id) INTO l_id
+      FROM afh_test_results
+     WHERE ticket_id = p_ticket_id AND result_code = 'PENDING';
+    RETURN l_id;
+  END pending_test_id;
+
+  -- Test passed / Test failed moved on the board or in the status dialog carry no test result
+  -- (Jira JF-157). Such a move records the open test request on the way: passed as is, failed
+  -- with the reason as its evidence. TRUE when the move was handled here.
+  FUNCTION record_pending_test(
+    p_ticket_id   IN NUMBER,
+    p_to          IN VARCHAR2,
+    p_row_version IN NUMBER,
+    p_payload     IN t_payload) RETURN BOOLEAN IS
+    l_test  NUMBER;
+    l_notes VARCHAR2(32767);
+  BEGIN
+    IF p_payload.test_result_id IS NOT NULL OR p_to NOT IN (c_st_resolved, c_st_in_prog)
+       OR afh_ticket_pkg.status_code_of(p_ticket_id) <> c_st_ready_test
+       OR NOT transition_offered(p_ticket_id, p_to) THEN
+      RETURN FALSE;
+    END IF;
+    l_test := pending_test_id(p_ticket_id);
+    IF l_test IS NULL THEN
+      RETURN FALSE;
+    END IF;
+    l_notes := TRIM(COALESCE(p_payload.evidence_text, p_payload.reason));
+    IF p_to = c_st_in_prog AND l_notes IS NULL THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_wf_001, 'Missing: REASON (what failed)');
+    END IF;
+    record_result(l_test, CASE p_to WHEN c_st_resolved THEN 'PASSED' ELSE 'FAILED' END,
+                  l_notes, p_row_version, p_payload);
+    RETURN TRUE;
+  END record_pending_test;
+
   PROCEDURE transition(
     p_ticket_id      IN NUMBER,
     p_to_status_code IN VARCHAR2,
     p_row_version    IN NUMBER,
     p_payload        IN t_payload DEFAULT NULL) IS
+    l_to VARCHAR2(30) := UPPER(TRIM(p_to_status_code));
   BEGIN
     afh_security_pkg.assert_authenticated;
-    afh_workflow_int_pkg.run(p_ticket_id, UPPER(TRIM(p_to_status_code)), p_row_version, p_payload, p_is_system => FALSE);
+    IF record_pending_test(p_ticket_id, l_to, p_row_version, p_payload) THEN
+      RETURN;
+    END IF;
+    afh_workflow_int_pkg.run(p_ticket_id, l_to, p_row_version, p_payload, p_is_system => FALSE);
   END transition;
 
   PROCEDURE system_transition(
@@ -101,8 +152,37 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
     IF l_rule.workflow_transition_id IS NULL THEN
       RETURN NULL;
     END IF;
+    -- From Ready for testing the open test request is recorded by the move (record_pending_test):
+    -- a pass needs nothing more, a failure needs the reason.
+    IF l_t.status_code = c_st_ready_test AND pending_test_id(p_ticket_id) IS NOT NULL THEN
+      IF l_rule.to_status_code = c_st_resolved THEN
+        RETURN NULL;
+      ELSIF l_rule.to_status_code = c_st_in_prog THEN
+        RETURN 'REASON';
+      END IF;
+    END IF;
     RETURN afh_workflow_int_pkg.missing_facts(l_rule, l_t, empty_payload);
   END missing_facts;
+
+  FUNCTION resume_status(p_ticket_id IN NUMBER) RETURN VARCHAR2 IS
+    l_from VARCHAR2(30);
+  BEGIN
+    SELECT MAX(JSON_VALUE(e.before_facts, '$.status_code')) KEEP (DENSE_RANK LAST ORDER BY e.audit_event_id)
+      INTO l_from
+      FROM afh_audit_events e
+     WHERE e.ticket_id = p_ticket_id
+       AND e.entity_type = afh_audit_pkg.c_entity_ticket
+       AND e.event_code = afh_workflow_int_pkg.c_ev_status_changed
+       AND JSON_VALUE(e.after_facts, '$.status_code') = c_st_more_info;
+    FOR c IN (SELECT column_value AS status_code
+                FROM TABLE(apex_t_varchar2(l_from, c_st_review, c_st_in_prog))
+               WHERE column_value IS NOT NULL) LOOP
+      IF afh_workflow_int_pkg.find_rule(c_st_more_info, c.status_code).workflow_transition_id IS NOT NULL THEN
+        RETURN c.status_code;
+      END IF;
+    END LOOP;
+    RETURN c_st_review;   -- nothing switched on: the engine refuses with its usual message
+  END resume_status;
 
   -- ------------------------------------------------------------------ duplicate merge (spec §16)
   PROCEDURE merge_duplicate(
@@ -206,6 +286,17 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
                          apex_t_varchar2(TO_CHAR(p_task_id), l_task.task_type_code, TO_CHAR(l_task.user_id))),
       p_summary     => 'Task ' || l_task.task_type_code || ' completed', p_is_public => 'N');
   END complete_task;
+
+  PROCEDURE complete_my_task(p_task_id IN NUMBER) IS
+    l_type afh_tasks.task_type_code%TYPE;
+  BEGIN
+    SELECT MAX(task_type_code) INTO l_type FROM afh_tasks WHERE task_id = p_task_id;
+    IF l_type = c_task_info_request THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
+        'Answer the question with a comment on the ticket. That completes this task.');
+    END IF;
+    complete_task(p_task_id);
+  END complete_my_task;
 
   PROCEDURE cancel_open_tasks(p_ticket_id IN NUMBER, p_task_type_code IN VARCHAR2 DEFAULT NULL) IS
     l_cnt PLS_INTEGER;
@@ -313,15 +404,16 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
     END IF;
   END validate_test_result;
 
-  PROCEDURE record_test_result(
+  PROCEDURE record_result(
     p_test_result_id IN NUMBER,
     p_result_code    IN VARCHAR2,
     p_notes          IN CLOB,
-    p_row_version    IN NUMBER) IS
+    p_row_version    IN NUMBER,
+    p_payload        IN t_payload) IS
     l_row     afh_test_results%ROWTYPE;
     l_result  VARCHAR2(30) := UPPER(TRIM(p_result_code));
     l_task_id NUMBER;
-    l_p       t_payload;
+    l_p       t_payload := p_payload;
   BEGIN
     BEGIN
       SELECT * INTO l_row FROM afh_test_results WHERE test_result_id = p_test_result_id FOR UPDATE;
@@ -359,6 +451,15 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
                  CASE l_result WHEN 'PASSED' THEN c_st_resolved ELSE c_st_in_prog END,
                  p_row_version, l_p);
     END IF;
+  END record_result;
+
+  PROCEDURE record_test_result(
+    p_test_result_id IN NUMBER,
+    p_result_code    IN VARCHAR2,
+    p_notes          IN CLOB,
+    p_row_version    IN NUMBER) IS
+  BEGIN
+    record_result(p_test_result_id, p_result_code, p_notes, p_row_version, empty_payload);
   END record_test_result;
 
   -- ------------------------------------------------------------------ jobs

@@ -213,6 +213,17 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     RETURN 'f?p=' || l_amp || 'APP_ID.:10:' || l_amp || 'SESSION.::NO::P10_TICKET_NO:' || p_ticket_no;
   END in_app_link;
 
+  -- Done here, not in the page: APEX substitutes [amp]APP_ID. inside a page process's own
+  -- source, so a REPLACE written there no longer finds the token (Jira JF-162).
+  FUNCTION resolve_link(p_link IN VARCHAR2, p_app_id IN VARCHAR2, p_session IN VARCHAR2) RETURN VARCHAR2 IS
+    l_amp CONSTANT VARCHAR2(1) := CHR(38);
+  BEGIN
+    IF p_link IS NULL OR p_app_id IS NULL THEN
+      RETURN p_link;
+    END IF;
+    RETURN REPLACE(REPLACE(p_link, l_amp || 'APP_ID.', p_app_id), l_amp || 'SESSION.', p_session);
+  END resolve_link;
+
   -- ------------------------------------------------------------------ rendering
   FUNCTION load_template(
     p_event_code   IN  VARCHAR2,

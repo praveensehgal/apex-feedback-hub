@@ -71,9 +71,14 @@ BEGIN
   SELECT MAX(config_value) INTO l_legacy FROM afh_install_config WHERE config_key = 'ACT_AS_ENABLED';
   put('ACT_AS_PERMITTED', CASE WHEN l_legacy = 'Y' THEN 'Y' ELSE 'N' END, 'YN',
       'Act As lock: administrators may switch Act As on only while Y. Changed by SQL; keep N in production', 'N', 'N');
-  put('ACT_AS_MODE', CASE WHEN l_legacy = 'Y' THEN 'ALL' ELSE 'OFF' END, 'TEXT',
+  put('ACT_AS_MODE', CASE WHEN l_legacy = 'Y' THEN 'ALL' ELSE 'OFF' END, 'CHOICE',
       'Act As: OFF, ADMIN (administrators only) or ALL (every signed-in user)');
   DELETE FROM afh_install_config WHERE config_key = 'ACT_AS_ENABLED';
+  -- Visibility (Jira JF-158, JF-161)
+  put('OWN_TICKETS_ONLY', 'N', 'YN',
+      'Y: users without a developer, application owner or administrator role see only tickets they reported, are assigned, follow or have a task on');
+  put('SOURCE_LINK_AUDIENCE', 'ALL', 'CHOICE',
+      'Who sees "Open the page this was reported from" on a ticket: ALL, DEVELOPER (developers and above), ADMIN or NOBODY');
   -- Licensing hook (no-op in this release)
   put('LICENSE_KEY',         NULL,                'TEXT',  'License key; validated by a future release, ignored today', 'Y', 'Y');
 END;

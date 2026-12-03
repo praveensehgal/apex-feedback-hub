@@ -111,7 +111,8 @@ wwv_flow_imp_page.create_page_process(
 ,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
 'DECLARE',
 '  l_items apex_t_varchar2 := apex_t_varchar2(''P2_SEARCH'', ''P2_F_APPLICATION'', ''P2_F_STATUS'', ''P2_F_TYPE'', ''P2_F_ENV'',',
-'                                              ''P2_F_PRIORITY'', ''P2_F_SEVERITY'', ''P2_F_ASSIGNEE'', ''P2_F_RELEASE'', ''P2_F_ARCHIVED'');',
+'                                              ''P2_F_PRIORITY'', ''P2_F_SEVERITY'', ''P2_F_ASSIGNEE'', ''P2_F_RELEASE'', ''P2_F_ARCHIVED'',',
+'                                              ''P2_F_REPORTER'', ''P2_CREATED_FROM'', ''P2_CREATED_TO'');',
 '  l_json  CLOB;',
 '  l_id    NUMBER;',
 'BEGIN',

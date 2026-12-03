@@ -375,6 +375,79 @@ wwv_flow_imp_page.create_report_columns(
 ,p_derived_column=>'N'
 ,p_include_in_export=>'Y'
 );
+wwv_flow_imp_page.create_report_region(
+ p_id=>wwv_flow_imp.id(70900000000003000)
+,p_name=>'Menu'
+,p_region_name=>'afh-menu'
+,p_template=>2664334895415463485
+,p_display_sequence=>45
+,p_region_template_options=>'#DEFAULT#'
+,p_component_template_options=>'#DEFAULT#'
+,p_source_type=>'NATIVE_SQL_REPORT'
+,p_query_type=>'SQL'
+,p_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'SELECT n.entry_code,',
+'       ''<a class="afh-card-no" href="'' || apex_util.prepare_url(''f?p='' || :APP_ID || '':602:'' || :APP_SESSION || ''::NO:602:P602_ENTRY_CODE:'' || n.entry_code) || ''">''',
+'         || apex_escape.html(n.label) || ''</a>'' AS label_html,',
+'       CASE n.audience_code WHEN ''AUTHENTICATED'' THEN ''Everyone signed in''',
+'                            WHEN ''DEVELOPER_OR_ABOVE'' THEN ''Developers and above''',
+'                            WHEN ''APP_OWNER_OR_ADMIN'' THEN ''Application owners and administrators''',
+'                            WHEN ''ADMIN'' THEN ''Administrators only'' ELSE n.audience_code END AS audience,',
+'       CASE n.is_active WHEN ''Y'' THEN ''Yes'' ELSE ''No'' END AS shown',
+'  FROM afh_nav_entries n',
+' WHERE n.list_code = ''MENU'' AND n.entry_code <> ''ADMIN'' AND NVL(n.parent_entry_code, ''-'') <> ''ADMIN''',
+' ORDER BY n.display_seq'))
+,p_required_role=>wwv_flow_imp.id(68797704657367743)
+,p_ajax_enabled=>'Y'
+,p_lazy_loading=>false
+,p_query_row_template=>2538654340625403440
+,p_query_num_rows=>50
+,p_query_options=>'DERIVED_REPORT_COLUMNS'
+,p_query_no_data_found=>'No menu entries.'
+,p_csv_output=>'N'
+,p_prn_output=>'N'
+,p_sort_null=>'L'
+,p_plug_query_strip_html=>'N'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(70900000000003010)
+,p_query_column_id=>1
+,p_column_alias=>'ENTRY_CODE'
+,p_column_display_sequence=>10
+,p_hidden_column=>'Y'
+,p_derived_column=>'N'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(70900000000003020)
+,p_query_column_id=>2
+,p_column_alias=>'LABEL_HTML'
+,p_column_display_sequence=>20
+,p_column_heading=>'Menu entry'
+,p_heading_alignment=>'LEFT'
+,p_display_as=>'WITHOUT_MODIFICATION'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(70900000000003030)
+,p_query_column_id=>3
+,p_column_alias=>'AUDIENCE'
+,p_column_display_sequence=>30
+,p_column_heading=>'Who sees it'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(70900000000003040)
+,p_query_column_id=>4
+,p_column_alias=>'SHOWN'
+,p_column_display_sequence=>40
+,p_column_heading=>'Shown'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
 wwv_flow_imp_page.create_page_item(
  p_id=>wwv_flow_imp.id(70900000000001050)
 ,p_name=>'P60_LICENSE_TEXT'
@@ -416,6 +489,26 @@ wwv_flow_imp_page.create_page_da_action(
 ,p_action=>'NATIVE_REFRESH'
 ,p_affected_elements_type=>'REGION'
 ,p_affected_region_id=>wwv_flow_imp.id(70900000000001080)
+);
+wwv_flow_imp_page.create_page_da_event(
+ p_id=>wwv_flow_imp.id(70900000000003050)
+,p_name=>'Refresh menu after dialog'
+,p_event_sequence=>20
+,p_triggering_element_type=>'REGION'
+,p_triggering_region_id=>wwv_flow_imp.id(70900000000003000)
+,p_bind_type=>'bind'
+,p_execution_type=>'IMMEDIATE'
+,p_bind_event_type=>'apexafterclosedialog'
+);
+wwv_flow_imp_page.create_page_da_action(
+ p_id=>wwv_flow_imp.id(70900000000003060)
+,p_event_id=>wwv_flow_imp.id(70900000000003050)
+,p_event_result=>'TRUE'
+,p_action_sequence=>10
+,p_execute_on_page_init=>'N'
+,p_action=>'NATIVE_REFRESH'
+,p_affected_elements_type=>'REGION'
+,p_affected_region_id=>wwv_flow_imp.id(70900000000003000)
 );
 wwv_flow_imp_page.create_page_process(
  p_id=>wwv_flow_imp.id(70900000000001320)

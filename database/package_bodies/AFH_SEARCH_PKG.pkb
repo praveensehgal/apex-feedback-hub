@@ -331,11 +331,13 @@ CREATE OR REPLACE PACKAGE BODY afh_search_pkg AS
     l_id NUMBER;
   BEGIN
     l_id := afh_ticket_pkg.get_ticket_id(p_ticket_no);
-    IF l_id IS NULL THEN
+    -- A ticket hidden by OWN_TICKETS_ONLY answers exactly like a missing one (Jira JF-158).
+    IF l_id IS NULL OR afh_security_pkg.ticket_visible_yn(l_id) = 'N' THEN
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
         'No ticket exists with that number. Check the number and try again.');
     END IF;
-    IF NVL(p_follow_master, 'Y') = 'Y' THEN
+    IF NVL(p_follow_master, 'Y') = 'Y'
+       AND afh_security_pkg.ticket_visible_yn(NVL(master_ticket_id(l_id), l_id)) = 'Y' THEN
       RETURN NVL(master_ticket_id(l_id), l_id);
     END IF;
     RETURN l_id;

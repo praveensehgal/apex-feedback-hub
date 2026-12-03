@@ -1,6 +1,8 @@
 -- Seed: AFH_NAV_ENTRIES. Idempotent: a re-run refreshes every display attribute
 -- (label, target, icon, sequence, audience, badge, parent) but NEVER touches
--- IS_ACTIVE, so a customer's disabled entries stay disabled across upgrades.
+-- IS_ACTIVE, so a customer's disabled entries stay disabled across upgrades. An entry an
+-- administrator changed on the Administration page (last_updated_by differs from created_by)
+-- is left alone entirely, so its audience survives too (Jira JF-158).
 -- Parents are seeded before children (FK1 on parent_entry_code).
 DECLARE
   PROCEDURE put(
@@ -28,6 +30,7 @@ DECLARE
           t.display_seq       = p_display_seq,
           t.audience_code     = p_audience,
           t.badge_source      = p_badge_source
+    WHERE t.last_updated_by = t.created_by   -- an entry an administrator changed (set_nav_entry) keeps its values
      WHEN NOT MATCHED THEN INSERT
           (list_code, entry_code, parent_entry_code, label, target_type, page_no,
            icon_css, display_seq, audience_code, badge_source)

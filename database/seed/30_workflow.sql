@@ -57,6 +57,9 @@ BEGIN
 
   -- ------------------------------------------------------------------ transitions (spec §10.2)
   tr('NEW',          'UNDER_REVIEW',     'DEVELOPER', NULL,              'QUEUE',                              'N', 'Start review',        10, 'Assignee or owning queue');
+  tr('NEW',          'IN_PROGRESS',      'DEVELOPER', NULL,              'ASSIGNEE',                           'N', 'Start work',          12, 'Assignee; no review needed (short workflow)');
+  tr('NEW',          'RESOLVED',         'DEVELOPER', NULL,              'RESOLUTION',                         'N', 'Resolve',             13, 'Answered or fixed on the spot; resolution note, no tester');
+  tr('NEW',          'MORE_INFO',        'DEVELOPER', NULL,              'REASON',                             'Y', 'Request information', 14, 'Public question and response task');
   tr('NEW',          'REJECTED',         'DEVELOPER', NULL,              'REASON',                             'Y', 'Reject',              15, 'Public reason; no review needed');
   tr('NEW',          'DUPLICATE',        'DEVELOPER', NULL,              'MASTER_TICKET,REASON',               'N', 'Mark duplicate',      20, 'Master ticket and reason');
 
@@ -68,6 +71,8 @@ BEGIN
   tr('UNDER_REVIEW', 'DUPLICATE',        'DEVELOPER', NULL,              'MASTER_TICKET,REASON',               'N', 'Mark duplicate',      50, 'Master ticket and reason');
 
   tr('MORE_INFO',    'UNDER_REVIEW',     'DEVELOPER', 'SYSTEM',          NULL,                                 'N', 'Resume review',       10, 'System after reporter response, or developer; closes the response task');
+  tr('MORE_INFO',    'IN_PROGRESS',      'DEVELOPER', 'SYSTEM',          NULL,                                 'N', 'Resume work',         12, 'System after reporter response when the question was asked in progress, or developer');
+  tr('MORE_INFO',    'RESOLVED',         'DEVELOPER', NULL,              'RESOLUTION',                         'N', 'Resolve',             15, 'Resolution note, no tester');
   tr('MORE_INFO',    'REJECTED',         'DEVELOPER', NULL,              'REASON',                             'Y', 'Reject',              20, 'Public reason');
   tr('MORE_INFO',    'DUPLICATE',        'DEVELOPER', NULL,              'MASTER_TICKET,REASON',               'N', 'Mark duplicate',      30, 'Any nonterminal status -> Duplicate');
 
@@ -81,6 +86,7 @@ BEGIN
   tr('PLANNED',      'DUPLICATE',        'DEVELOPER', NULL,              'MASTER_TICKET,REASON',               'N', 'Mark duplicate',      20, 'Any nonterminal status -> Duplicate');
 
   tr('IN_PROGRESS',  'READY_TEST',       'DEVELOPER', NULL,              'ROOT_CAUSE,RESOLUTION,TEST_REQUEST', 'N', 'Ready for testing',   10, 'Root cause, resolution, test request and target environment');
+  tr('IN_PROGRESS',  'MORE_INFO',        'DEVELOPER', NULL,              'REASON',                             'Y', 'Request information', 12, 'Public question and response task');
   tr('IN_PROGRESS',  'RESOLVED',         'DEVELOPER', NULL,              'RESOLUTION',                         'N', 'Resolve',             15, 'Technician resolves without a separate tester; resolution note');
   tr('IN_PROGRESS',  'REJECTED',         'DEVELOPER', NULL,              'REASON',                             'Y', 'Reject',              17, 'Public reason');
   tr('IN_PROGRESS',  'DUPLICATE',        'DEVELOPER', NULL,              'MASTER_TICKET,REASON',               'N', 'Mark duplicate',      20, 'Any nonterminal status -> Duplicate');
