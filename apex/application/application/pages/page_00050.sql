@@ -291,7 +291,6 @@ wwv_flow_imp_page.create_page_item(
 ,p_lov=>'STATIC2:Unread;UNREAD,All;ALL'
 ,p_field_template=>3031561666792084173
 ,p_item_template_options=>'#DEFAULT#'
-,p_is_persistent=>'N'
 ,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
   'number_of_columns', '2',
   'page_action_on_selection', 'SUBMIT')).to_clob
