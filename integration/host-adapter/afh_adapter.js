@@ -1,6 +1,6 @@
 /*!
  * APEX Feedback Hub — host adapter
- * Version 1.0.3 · contract docs/architecture/browser-integration.md
+ * Version 1.0.4 · contract docs/architecture/browser-integration.md
  *
  * The ONLY global this file creates is window.AFH (spec §7.4).
  * The host page must never break because of this file: every public entry
@@ -12,7 +12,7 @@
 (function (window, document) {
   'use strict';
 
-  var VERSION = '1.0.3';
+  var VERSION = '1.0.4';
   var CONTRACT_VERSION = '1.0';
   var SCREENSHOT_TIMEOUT_MS = 6000;
   var IFRAME_TIMEOUT_MS = 10000;
@@ -400,6 +400,51 @@
     doc.defaultView.scrollTo(view.x, view.y);
   }
 
+  /* html2canvas reads hex, rgb() and hsl() colours only and throws on any other, which fails the
+   * whole screenshot. A browser reports color-mix() and the other modern colour functions as
+   * color(srgb ...), lab(), oklch() and so on. In the clone each such value is written back as
+   * rgba(): an sRGB one from its own numbers, any other by painting one pixel. */
+  var SHOT_COLOR_PROPS = ['color', 'background-color', 'background-image', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'box-shadow', 'text-shadow', 'text-decoration-color', '-webkit-text-stroke-color'];
+  var SHOT_COLOR_FN = /\b(?:color|lab|lch|oklab|oklch)\([^()]*\)/g;
+  var SHOT_SRGB = /^color\(srgb\s+(\S+)\s+(\S+)\s+(\S+)(?:\s*\/\s*(\S+))?\)$/;
+
+  function shotChannel(text, scale) {
+    var n = text === 'none' ? 0 : parseFloat(text);
+    if (text.charAt(text.length - 1) === '%') { n = n / 100; }
+    return Math.max(0, Math.min(1, isNaN(n) ? 0 : n)) * scale;
+  }
+
+  function shotRgba(value, ctx) {
+    var m = SHOT_SRGB.exec(value), d;
+    if (m) {
+      return 'rgba(' + Math.round(shotChannel(m[1], 255)) + ', ' + Math.round(shotChannel(m[2], 255)) + ', ' + Math.round(shotChannel(m[3], 255)) + ', ' + (m[4] ? shotChannel(m[4], 1) : 1) + ')';
+    }
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+    ctx.fillStyle = value;
+    ctx.fillRect(0, 0, 1, 1);
+    d = ctx.getImageData(0, 0, 1, 1).data;
+    return 'rgba(' + d[0] + ', ' + d[1] + ', ' + d[2] + ', ' + Math.round(d[3] / 255 * 1000) / 1000 + ')';
+  }
+
+  function shotFixColors(doc) {
+    var win = doc.defaultView, ctx = doc.createElement('canvas').getContext('2d', { willReadFrequently: true }), seen = {};
+    function swap(value) {
+      if (!seen.hasOwnProperty(value)) { seen[value] = shotRgba(value, ctx); }
+      return seen[value];
+    }
+    Array.prototype.forEach.call(doc.querySelectorAll('body, body *'), function (el) {
+      var style = win.getComputedStyle(el), i, value;
+      if (!el.style) { return; }
+      for (i = 0; i < SHOT_COLOR_PROPS.length; i++) {
+        value = style.getPropertyValue(SHOT_COLOR_PROPS[i]);
+        if (value && value.indexOf('(') >= 0 && value.search(SHOT_COLOR_FN) >= 0) {
+          el.style.setProperty(SHOT_COLOR_PROPS[i], value.replace(SHOT_COLOR_FN, swap), 'important');
+        }
+      }
+    });
+  }
+
   function viewportOptions(view) {
     return {
       useCORS: true, logging: false, scale: 1,
@@ -413,6 +458,7 @@
         shotSizeBoxes(doc);
         shotRescroll(doc, view);
         shotAlignAnchor(doc, view);
+        shotFixColors(doc);
       }
     };
   }
@@ -447,8 +493,9 @@
       try {
         renderViewport()
           .then(function (canvas) { resolve(canvasToResult(canvas)); })
-          .catch(function () { resolve({ result: 'FAILED', reason: 'RENDER_ERROR' }); });
+          .catch(function (e) { warn('screenshot failed', e); resolve({ result: 'FAILED', reason: 'RENDER_ERROR' }); });
       } catch (e) {
+        warn('screenshot failed', e);
         resolve({ result: 'FAILED', reason: 'RENDER_ERROR' });
       }
     });
