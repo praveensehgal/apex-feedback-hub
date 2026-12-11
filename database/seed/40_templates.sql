@@ -2,7 +2,7 @@
 --
 -- One IN_APP and one EMAIL template per event code, plus the DIGEST mail template.
 -- Placeholders: #TICKET_NO# #TITLE# #STATUS# #ACTOR# #APPLICATION# #ENVIRONMENT# #SUMMARY#
--- #LINK# #RECIPIENT# #PRODUCT_NAME#, and #ITEMS# (digest only). EMAIL bodies are plain text;
+-- #LINK# #RECIPIENT# #PRODUCT_NAME# #ASSIGNEE#, and #ITEMS# (digest only). EMAIL bodies are plain text;
 -- the link sits on its own line. Subjects follow '[#PRODUCT_NAME# #ENVIRONMENT#] #TICKET_NO# - <phrase>'.
 --
 -- Every literal here is 7-bit ASCII: a database whose character set lacks a character (an em
@@ -12,6 +12,8 @@
 -- carries the installer's version. Once an administrator edits a template (Page 65 writes
 -- through afh_notification_pkg.upsert_template, so the audit trigger stamps their subject
 -- as last_updated_by) the installer leaves it alone. is_active is never touched.
+-- Recipients (to_*, EMAIL rows) are set on INSERT only, with the starting settings that
+-- tables/AFH_NOTIFICATION_TEMPLATES.sql gives existing rows once (design 2026-12-11).
 DECLARE
   c_sig CONSTANT VARCHAR2(100) := CHR(10) || CHR(10) || '-- #PRODUCT_NAME#';
 
@@ -38,8 +40,13 @@ DECLARE
     WHEN MATCHED THEN UPDATE
       SET t.subject_template = p_subject, t.body_template = p_body, t.description = p_desc
       WHERE t.last_updated_by = t.created_by
-    WHEN NOT MATCHED THEN INSERT (event_code, channel_code, subject_template, body_template, is_active, description)
-      VALUES (s.event_code, s.channel_code, p_subject, p_body, 'Y', p_desc);
+    WHEN NOT MATCHED THEN INSERT (event_code, channel_code, subject_template, body_template, is_active, description,
+                                  to_reporter, to_target, to_followers, to_actor)
+      VALUES (s.event_code, s.channel_code, p_subject, p_body, 'Y', p_desc,
+              CASE WHEN p_event IN ('NEW_TICKET','ASSIGNMENT','RESOLUTION','CLOSURE') THEN 'Y' ELSE 'N' END,
+              CASE WHEN p_event = 'NEW_TICKET' THEN 'N' ELSE 'Y' END,
+              CASE WHEN p_event IN ('NEW_TICKET','ASSIGNMENT','INFO_REQUEST','TEST_REQUEST','MENTION') THEN 'N' ELSE 'Y' END,
+              CASE WHEN p_event IN ('NEW_TICKET','ASSIGNMENT','RESOLUTION','CLOSURE') THEN 'Y' ELSE 'N' END);
   END seed;
 
   -- Both channels for one event: the phrase drives the subject, the lead the mail body.
@@ -55,8 +62,11 @@ DECLARE
          'E-mail notification for ' || p_event);
   END seed_event;
 BEGIN
-  seed_event('NEW_TICKET',      'New ticket',                     'A new ticket was submitted and routed to you or to a queue you follow.');
+  seed_event('NEW_TICKET',      'Ticket created',                 'Your ticket has been created. Use the link below to follow it.');
   seed_event('ASSIGNMENT',      'Assigned to you',                'This ticket has been assigned to you.');
+  -- The assignment mail also reaches the reporter (Release 1.0.77), so it names the assignee.
+  seed('ASSIGNMENT', 'EMAIL', '[#PRODUCT_NAME# #ENVIRONMENT#] #TICKET_NO# - Assigned to #ASSIGNEE#',
+       mail_body('This ticket has been assigned to #ASSIGNEE#.'), 'E-mail notification for ASSIGNMENT');
   seed_event('MENTION',         'You were mentioned',             'You were mentioned in a comment on this ticket.');
   seed_event('COMMENT',         'New comment',                    'A new comment was added to a ticket you follow.');
   seed_event('INFO_REQUEST',    'Information requested from you', 'More information is needed from you before work can continue.');

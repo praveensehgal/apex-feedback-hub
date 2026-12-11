@@ -57,6 +57,7 @@ BEGIN
   put('MAIL_ENABLED',        'N',                 'YN',    'Send email notifications (N keeps in-app notifications only)');
   put('MAIL_FROM',           NULL,                'TEXT',  'From address for outbound mail');
   put('MAIL_MAX_RETRIES',    '3',                 'NUMBER','Delivery attempts before a mail is marked permanently failed');
+  put('MAIL_STALE_HOURS',    '24',                'NUMBER','Queued mail never tried and older than this many hours is not sent (0 = always send)');
   put('DIGEST_DAILY_HOUR',   '6',                 'NUMBER','Hour of day (0-23, database time) the daily digest is sent');
   put('DEFAULT_NOTIFY_PRESET', 'IMPORTANT',       'TEXT',  'Notification preset for users who have not chosen one');
   -- Attachments (DG-06)

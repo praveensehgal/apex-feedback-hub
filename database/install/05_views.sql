@@ -9,6 +9,7 @@
 @@../views/AFH_V_INTEGRATION_HEALTH.sql
 @@../views/AFH_V_INTEGRATION_SUMMARY.sql
 @@../views/AFH_V_MAIL_FAILURES.sql
+@@../views/AFH_V_MAIL_LOG.sql
 @@../views/AFH_V_MY_NOTIFICATIONS.sql
 @@../views/AFH_V_MY_TASKS.sql
 @@../views/AFH_V_MY_WORK_FOLLOWED.sql

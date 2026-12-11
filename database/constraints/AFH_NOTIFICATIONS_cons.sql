@@ -47,9 +47,16 @@ END;
 DECLARE
   l_cnt PLS_INTEGER;
 BEGIN
-  SELECT COUNT(*) INTO l_cnt FROM user_constraints WHERE constraint_name = 'AFH_NOTIFICATIONS_CK2';
+  -- SKIPPED (an e-mail that was not created, with skip_reason) added in Release 1.0.77: an
+  -- older CK2 without it is replaced.
+  SELECT COUNT(*) INTO l_cnt FROM user_constraints
+   WHERE constraint_name = 'AFH_NOTIFICATIONS_CK2' AND search_condition_vc LIKE '%''SKIPPED''%';
   IF l_cnt = 0 THEN
-    EXECUTE IMMEDIATE q'[ALTER TABLE afh_notifications ADD CONSTRAINT AFH_NOTIFICATIONS_CK2 CHECK (state_code IN ('NEW','READ','QUEUED','SENT','FAILED','SKIPPED_DISABLED','DIGESTED','CANCELLED'))]';
+    SELECT COUNT(*) INTO l_cnt FROM user_constraints WHERE constraint_name = 'AFH_NOTIFICATIONS_CK2';
+    IF l_cnt > 0 THEN
+      EXECUTE IMMEDIATE 'ALTER TABLE afh_notifications DROP CONSTRAINT AFH_NOTIFICATIONS_CK2';
+    END IF;
+    EXECUTE IMMEDIATE q'[ALTER TABLE afh_notifications ADD CONSTRAINT AFH_NOTIFICATIONS_CK2 CHECK (state_code IN ('NEW','READ','QUEUED','SENT','FAILED','SKIPPED','SKIPPED_DISABLED','DIGESTED','CANCELLED'))]';
   END IF;
 END;
 /

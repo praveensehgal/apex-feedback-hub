@@ -427,9 +427,6 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
                    p_p IN afh_workflow_pkg.t_payload) IS
     l_specific VARCHAR2(30);
   BEGIN
-    afh_notification_pkg.raise_event(
-      p_event_code => afh_notification_pkg.c_ev_status_change, p_ticket_id => p_t.ticket_id,
-      p_summary    => p_t.ticket_no || ' is now ' || p_to_label);
     l_specific := CASE p_to
                     WHEN afh_workflow_pkg.c_st_ready_test THEN afh_notification_pkg.c_ev_ready_test
                     WHEN afh_workflow_pkg.c_st_resolved   THEN afh_notification_pkg.c_ev_resolution
@@ -438,11 +435,16 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
                     WHEN afh_workflow_pkg.c_st_reopened   THEN afh_notification_pkg.c_ev_reopened
                     WHEN afh_workflow_pkg.c_st_duplicate  THEN afh_notification_pkg.c_ev_merge
                   END;
+    -- The specific event first; STATUS_CHANGE then mails nobody it already mailed (Release 1.0.77).
     IF l_specific IS NOT NULL THEN
       afh_notification_pkg.raise_event(
         p_event_code => l_specific, p_ticket_id => p_t.ticket_id,
         p_summary    => outcome_summary(p_t, p_to, p_p, p_t.ticket_no || ' is now ' || p_to_label));
     END IF;
+    afh_notification_pkg.raise_event(
+      p_event_code  => afh_notification_pkg.c_ev_status_change, p_ticket_id => p_t.ticket_id,
+      p_summary     => p_t.ticket_no || ' is now ' || p_to_label,
+      p_dedupe_mail => CASE WHEN l_specific IS NOT NULL THEN 'Y' ELSE 'N' END);
   END notify;
 
   PROCEDURE audit_status(p_t IN afh_tickets%ROWTYPE, p_rule IN t_rule, p_p IN afh_workflow_pkg.t_payload, p_is_system IN BOOLEAN) IS

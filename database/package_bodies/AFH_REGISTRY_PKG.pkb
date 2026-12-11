@@ -158,6 +158,26 @@ CREATE OR REPLACE PACKAGE BODY afh_registry_pkg AS
               'Application ' || l_old.app_key || ' updated');
   END update_application;
 
+  PROCEDURE set_hub_app_id(p_application_id IN NUMBER, p_hub_app_id IN NUMBER) IS
+    l_old afh_applications%ROWTYPE;
+  BEGIN
+    afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('change application registrations');
+    l_old := afh_registry_int_pkg.app_row(p_application_id, 'Y');
+    IF p_hub_app_id IS NOT NULL AND (p_hub_app_id <> TRUNC(p_hub_app_id) OR p_hub_app_id <= 0) THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'The Hub application ID must be a positive whole number.');
+    END IF;
+    IF NVL(l_old.hub_app_id, -1) = NVL(p_hub_app_id, -1) THEN
+      RETURN;
+    END IF;
+    UPDATE afh_applications SET hub_app_id = p_hub_app_id WHERE application_id = p_application_id;
+    audit_app(p_application_id, c_evt_app_updated,
+              afh_audit_pkg.json_obj(apex_t_varchar2('hub_app_id'), apex_t_varchar2(TO_CHAR(l_old.hub_app_id))),
+              afh_audit_pkg.json_obj(apex_t_varchar2('hub_app_id'), apex_t_varchar2(TO_CHAR(p_hub_app_id))),
+              'Application ' || l_old.app_key || ': Hub application for mail links '
+              || NVL(TO_CHAR(p_hub_app_id), 'the default'));
+  END set_hub_app_id;
+
   PROCEDURE set_application_active(p_application_id IN NUMBER, p_is_active IN VARCHAR2) IS
     l_old  afh_applications%ROWTYPE;
     l_flag VARCHAR2(1) := UPPER(TRIM(p_is_active));

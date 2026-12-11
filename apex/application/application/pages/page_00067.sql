@@ -772,6 +772,133 @@ wwv_flow_imp_page.create_report_columns(
 ,p_derived_column=>'N'
 ,p_include_in_export=>'Y'
 );
+wwv_flow_imp_page.create_report_region(
+ p_id=>wwv_flow_imp.id(71500000000001700)
+,p_name=>'Mail log (14 days)'
+,p_region_name=>'afh-mail-log'
+,p_template=>4072358936313175081
+,p_display_sequence=>35
+,p_region_template_options=>'#DEFAULT#:is-collapsed'
+,p_component_template_options=>'#DEFAULT#'
+,p_source_type=>'NATIVE_SQL_REPORT'
+,p_query_type=>'SQL'
+,p_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'SELECT notification_id,',
+'       creation_date,',
+'       ticket_no,',
+'       event_label,',
+'       recipient_name,',
+'       actor_name,',
+'       state_label,',
+'       skip_reason_label,',
+'       sent_at',
+'  FROM afh_v_mail_log',
+' WHERE creation_date > SYSTIMESTAMP - INTERVAL ''14'' DAY',
+' ORDER BY notification_id DESC'))
+,p_ajax_enabled=>'Y'
+,p_lazy_loading=>false
+,p_query_row_template=>2538654340625403440
+,p_query_num_rows=>50
+,p_query_options=>'DERIVED_REPORT_COLUMNS'
+,p_query_no_data_found=>'No e-mail in the last 14 days.'
+,p_pagination_display_position=>'BOTTOM_RIGHT'
+,p_csv_output=>'N'
+,p_prn_output=>'N'
+,p_sort_null=>'L'
+,p_plug_query_strip_html=>'N'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001710)
+,p_query_column_id=>1
+,p_column_alias=>'NOTIFICATION_ID'
+,p_column_display_sequence=>10
+,p_hidden_column=>'Y'
+,p_derived_column=>'N'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001720)
+,p_query_column_id=>2
+,p_column_alias=>'CREATION_DATE'
+,p_column_display_sequence=>20
+,p_column_heading=>'Raised'
+,p_column_format=>'DD-MON-YYYY HH24:MI'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001730)
+,p_query_column_id=>3
+,p_column_alias=>'TICKET_NO'
+,p_column_display_sequence=>30
+,p_column_heading=>'Ticket'
+,p_column_link=>'f?p=&APP_ID.:10:&SESSION.::&DEBUG.:10:P10_TICKET_NO:#TICKET_NO#'
+,p_column_linktext=>'#TICKET_NO#'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001740)
+,p_query_column_id=>4
+,p_column_alias=>'EVENT_LABEL'
+,p_column_display_sequence=>40
+,p_column_heading=>'Event'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001750)
+,p_query_column_id=>5
+,p_column_alias=>'RECIPIENT_NAME'
+,p_column_display_sequence=>50
+,p_column_heading=>'Recipient'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001760)
+,p_query_column_id=>6
+,p_column_alias=>'ACTOR_NAME'
+,p_column_display_sequence=>60
+,p_column_heading=>'By'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001770)
+,p_query_column_id=>7
+,p_column_alias=>'STATE_LABEL'
+,p_column_display_sequence=>70
+,p_column_heading=>'State'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001780)
+,p_query_column_id=>8
+,p_column_alias=>'SKIP_REASON_LABEL'
+,p_column_display_sequence=>80
+,p_column_heading=>'Why not sent'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71500000000001790)
+,p_query_column_id=>9
+,p_column_alias=>'SENT_AT'
+,p_column_display_sequence=>90
+,p_column_heading=>'Sent'
+,p_column_format=>'DD-MON-YYYY HH24:MI'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
 wwv_flow_imp_page.create_page_button(
  p_id=>wwv_flow_imp.id(71500000000001610)
 ,p_button_sequence=>10

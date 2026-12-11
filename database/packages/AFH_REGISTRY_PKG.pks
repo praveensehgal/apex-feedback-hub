@@ -33,6 +33,10 @@ CREATE OR REPLACE PACKAGE afh_registry_pkg AUTHID DEFINER AS
 
   PROCEDURE set_application_active(p_application_id IN NUMBER, p_is_active IN VARCHAR2);
 
+  -- The Hub application the users of this host open, used for links in mail (Release 1.0.77).
+  -- NULL clears it: links then use config FEEDBACK_APP_ID.
+  PROCEDURE set_hub_app_id(p_application_id IN NUMBER, p_hub_app_id IN NUMBER);
+
   -- Replace the shared secret; returns the new secret (base64url) for one-time display.
   FUNCTION rotate_secret(p_application_id IN NUMBER) RETURN VARCHAR2;
 

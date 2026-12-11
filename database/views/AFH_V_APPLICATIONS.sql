@@ -9,6 +9,7 @@ SELECT a.application_id,
        a.identity_mode,
        a.adapter_version,
        a.min_adapter_version,
+       a.hub_app_id,
        a.is_active,
        a.description,
        (SELECT COUNT(*) FROM afh_environments e

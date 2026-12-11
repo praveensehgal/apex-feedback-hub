@@ -35,3 +35,14 @@ BEGIN
   END IF;
 END;
 /
+DECLARE
+  l_cnt PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_constraints WHERE constraint_name = 'AFH_NOTIFICATION_TEMPLATES_CK4';
+  IF l_cnt = 0 THEN
+    EXECUTE IMMEDIATE q'[ALTER TABLE afh_notification_templates ADD CONSTRAINT AFH_NOTIFICATION_TEMPLATES_CK4 CHECK (
+      to_reporter IN ('Y','N') AND to_assignee IN ('Y','N') AND to_owner IN ('Y','N')
+      AND to_target IN ('Y','N') AND to_followers IN ('Y','N') AND to_actor IN ('Y','N'))]';
+  END IF;
+END;
+/

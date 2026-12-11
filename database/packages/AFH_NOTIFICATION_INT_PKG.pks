@@ -24,6 +24,33 @@ CREATE OR REPLACE PACKAGE afh_notification_int_pkg AUTHID DEFINER AS
   FUNCTION mail_text(p_label IN VARCHAR2, p_text IN VARCHAR2, p_fallback IN VARCHAR2, p_tail IN VARCHAR2 DEFAULT NULL)
     RETURN VARCHAR2;
 
+  -- ----------------------------------------------------------------- skipped e-mail (Release 1.0.77)
+  -- Why an EMAIL row was created in state SKIPPED instead of QUEUED (design 2026-12-11).
+  c_skip_actor       CONSTANT VARCHAR2(30) := 'ACTOR';        -- the person who acted, no role kept them
+  c_skip_template    CONSTANT VARCHAR2(30) := 'TEMPLATE_OFF'; -- the EMAIL template is inactive
+  c_skip_muted       CONSTANT VARCHAR2(30) := 'MUTED';        -- the recipient muted the ticket
+  c_skip_turned_off  CONSTANT VARCHAR2(30) := 'TURNED_OFF';   -- the recipient turned this event's mail off
+  c_skip_in_app_only CONSTANT VARCHAR2(30) := 'IN_APP_ONLY';  -- the recipient's preset is In-app only
+  c_skip_preset      CONSTANT VARCHAR2(30) := 'PRESET';       -- a follower whose preset does not mail this event
+  c_skip_no_address  CONSTANT VARCHAR2(30) := 'NO_ADDRESS';   -- the recipient has no e-mail address
+  c_skip_stale       CONSTANT VARCHAR2(30) := 'STALE';        -- queued too long ago to send late
+  c_skip_covered     CONSTANT VARCHAR2(30) := 'COVERED';      -- the same change was mailed as its specific event
+
+  -- NULL when the e-mail of p_event_code goes to p_user_id, otherwise the skip reason (MUTED,
+  -- TURNED_OFF, IN_APP_ONLY, PRESET). p_by_role = 'Y' when a template role (reporter, assignee,
+  -- owner, target) names the person: then the preset's event list does not apply, only In-app only.
+  -- p_is_direct = 'Y' for a task given to the person (assignment, question, test): mute does not stop it.
+  FUNCTION email_skip_reason(
+    p_user_id        IN NUMBER,
+    p_application_id IN NUMBER,
+    p_ticket_id      IN NUMBER,
+    p_event_code     IN VARCHAR2,
+    p_by_role        IN VARCHAR2,
+    p_is_direct      IN VARCHAR2 DEFAULT 'N') RETURN VARCHAR2;
+
+  -- Label of a skip reason for screens ('Template inactive', ...).
+  FUNCTION skip_reason_label(p_reason IN VARCHAR2) RETURN VARCHAR2;
+
   -- ----------------------------------------------------------------- decision core
   -- Spec §19.1 precedence with the application supplied directly (the public
   -- resolve_channels derives it from the ticket). p_ticket_id NULL = no mute lookup.
@@ -71,6 +98,11 @@ CREATE OR REPLACE PACKAGE afh_notification_int_pkg AUTHID DEFINER AS
   -- Never raises; the caller commits.
   PROCEDURE deliver_one(p_notification_id IN NUMBER, p_max_retries IN PLS_INTEGER);
   PROCEDURE mark_skipped_disabled(p_notification_id IN NUMBER);
+  -- QUEUED rows never tried and older than MAIL_STALE_HOURS become SKIPPED (STALE): mail switched
+  -- on after a pause must not deliver yesterday's news. Returns the number of rows.
+  FUNCTION skip_stale RETURN PLS_INTEGER;
+  -- Seconds to wait before attempt n+1 after n failed attempts: 15, 60, 240 ...
+  FUNCTION retry_wait_seconds(p_attempts IN NUMBER) RETURN NUMBER;
   -- Start afh_notification_pkg.send_now when the current transaction commits (a transactional
   -- one-off job: no commit, no send). One request per transaction; nothing while mail is off.
   -- Never raises: without it the timed AFH_JOB_MAIL_WORKER sends the mail.

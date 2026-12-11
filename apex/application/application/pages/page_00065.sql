@@ -48,7 +48,8 @@ wwv_flow_imp_page.create_report_region(
 '       CASE is_customized_yn WHEN ''Y'' THEN ''Customized'' ELSE ''Seeded'' END AS custom_label,',
 '       description,',
 '       last_updated_by,',
-'       last_update_date',
+'       last_update_date,',
+'       recipients_label',
 '  FROM afh_v_templates',
 ' ORDER BY event_label, channel_code'))
 ,p_ajax_enabled=>'Y'
@@ -201,6 +202,16 @@ wwv_flow_imp_page.create_report_columns(
 ,p_column_alias=>'LAST_UPDATE_DATE'
 ,p_column_display_sequence=>150
 ,p_column_heading=>'Updated'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(71300000000001200)
+,p_query_column_id=>16
+,p_column_alias=>'RECIPIENTS_LABEL'
+,p_column_display_sequence=>45
+,p_column_heading=>'Who gets the mail'
 ,p_heading_alignment=>'LEFT'
 ,p_derived_column=>'N'
 ,p_include_in_export=>'Y'

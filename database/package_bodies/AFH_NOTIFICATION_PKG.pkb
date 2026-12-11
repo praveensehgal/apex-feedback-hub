@@ -7,8 +7,31 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   -- ---------------------------------------------------------------------------
 
   c_default_preset CONSTANT VARCHAR2(30) := c_preset_immediate;
+
+  -- Counts kept per raise_event call: in-app, e-mail queued, digest, e-mail skipped.
+  c_cnt_in_app  CONSTANT PLS_INTEGER := 1;
+  c_cnt_email   CONSTANT PLS_INTEGER := 2;
+  c_cnt_digest  CONSTANT PLS_INTEGER := 3;
+  c_cnt_skipped CONSTANT PLS_INTEGER := 4;
+
+  -- Who gets the mail of an event: the EMAIL template row (design 2026-12-11). No row keeps
+  -- the earlier rule: the target plus followers, the actor left out.
+  TYPE t_mail_rules IS RECORD (
+    is_active    VARCHAR2(1) := 'Y',
+    to_reporter  VARCHAR2(1) := 'N',
+    to_assignee  VARCHAR2(1) := 'N',
+    to_owner     VARCHAR2(1) := 'N',
+    to_target    VARCHAR2(1) := 'Y',
+    to_followers VARCHAR2(1) := 'Y',
+    to_actor     VARCHAR2(1) := 'N');
+
   c_max_retries    CONSTANT PLS_INTEGER  := 3;
   c_src_manual     CONSTANT VARCHAR2(30) := 'MANUAL';
+
+  -- Who the last raise_event call queued a mail for, and on which ticket, so the next call can
+  -- leave them out (p_dedupe_mail): a status change raises STATUS_CHANGE after its specific event.
+  g_mailed        apex_t_number := apex_t_number();
+  g_mailed_ticket NUMBER;
 
   -- ------------------------------------------------------------------ classification
   FUNCTION is_important_event(p_event_code IN VARCHAR2) RETURN BOOLEAN IS
@@ -326,21 +349,43 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   PROCEDURE insert_row(
     p_recipient IN NUMBER, p_ticket_id IN NUMBER, p_event_code IN VARCHAR2, p_channel IN VARCHAR2,
     p_state IN VARCHAR2, p_subject IN VARCHAR2, p_body IN CLOB, p_digest IN VARCHAR2,
-    p_actor IN NUMBER, p_task_id IN NUMBER, p_link IN VARCHAR2) IS
+    p_actor IN NUMBER, p_task_id IN NUMBER, p_link IN VARCHAR2, p_skip_reason IN VARCHAR2 DEFAULT NULL) IS
   BEGIN
     INSERT INTO afh_notifications (
       recipient_user_id, ticket_id, event_code, channel_code, state_code, subject, body,
-      delivery_attempts, digest_frequency, actor_user_id, task_id, link_target)
+      delivery_attempts, digest_frequency, actor_user_id, task_id, link_target, skip_reason)
     VALUES (
       p_recipient, p_ticket_id, p_event_code, p_channel, p_state, p_subject, p_body,
-      0, p_digest, p_actor, p_task_id, p_link);
+      0, p_digest, p_actor, p_task_id, p_link, p_skip_reason);
   END insert_row;
 
-  -- One recipient: decide channels, render per channel, insert rows. Counts in/out.
+  FUNCTION mail_rules(p_event_code IN VARCHAR2) RETURN t_mail_rules IS
+    l_r t_mail_rules;
+  BEGIN
+    SELECT t.is_active, t.to_reporter, t.to_assignee, t.to_owner, t.to_target, t.to_followers, t.to_actor
+      INTO l_r.is_active, l_r.to_reporter, l_r.to_assignee, l_r.to_owner, l_r.to_target, l_r.to_followers, l_r.to_actor
+      FROM afh_notification_templates t
+     WHERE t.event_code = p_event_code AND t.channel_code = 'EMAIL';
+    RETURN l_r;
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN RETURN l_r;
+  END mail_rules;
+
+  -- An inactive IN_APP template creates no in-app row. No row: active (built-in fallback text).
+  FUNCTION in_app_active(p_event_code IN VARCHAR2) RETURN BOOLEAN IS
+    l_active afh_notification_templates.is_active%TYPE;
+  BEGIN
+    SELECT MAX(t.is_active) INTO l_active
+      FROM afh_notification_templates t
+     WHERE t.event_code = p_event_code AND t.channel_code = 'IN_APP';
+    RETURN NVL(l_active, 'Y') = 'Y';
+  END in_app_active;
+
+  -- One in-app/digest recipient: decide channels, render, insert rows. Counts in/out.
   PROCEDURE notify_one(
     p_event_code IN VARCHAR2, p_ticket_id IN NUMBER, p_recipient IN NUMBER, p_is_direct IN VARCHAR2,
     p_summary IN VARCHAR2, p_actor IN NUMBER, p_task_id IN NUMBER, p_link IN VARCHAR2,
-    p_has_email IN BOOLEAN, p_counts IN OUT NOCOPY apex_t_number) IS
+    p_has_email IN BOOLEAN, p_in_app_on IN BOOLEAN, p_counts IN OUT NOCOPY apex_t_number) IS
     l_in_app  VARCHAR2(1);
     l_email   VARCHAR2(1);
     l_digest  VARCHAR2(30);
@@ -348,39 +393,141 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     l_body    CLOB;
   BEGIN
     resolve_channels(p_recipient, p_ticket_id, p_event_code, p_is_direct, l_in_app, l_email, l_digest);
-    IF l_in_app = 'Y' THEN
+    IF l_in_app = 'Y' AND p_in_app_on THEN
       render(p_event_code, 'IN_APP', p_ticket_id, p_recipient, p_summary, l_subject, l_body);
       insert_row(p_recipient, p_ticket_id, p_event_code, 'IN_APP', 'NEW', l_subject, l_body, NULL, p_actor, p_task_id, p_link);
-      p_counts(1) := p_counts(1) + 1;
-    END IF;
-    IF l_email = 'Y' AND p_has_email THEN   -- no address: skip silently, in-app still delivered
-      render(p_event_code, 'EMAIL', p_ticket_id, p_recipient, p_summary, l_subject, l_body);
-      insert_row(p_recipient, p_ticket_id, p_event_code, 'EMAIL', 'QUEUED', l_subject, l_body, NULL, p_actor, p_task_id, p_link);
-      afh_notification_int_pkg.request_send;   -- goes out when the caller commits
-      p_counts(2) := p_counts(2) + 1;
+      p_counts(c_cnt_in_app) := p_counts(c_cnt_in_app) + 1;
     END IF;
     IF l_digest IN ('DAILY', 'WEEKLY') AND p_has_email THEN
       render(p_event_code, 'DIGEST', p_ticket_id, p_recipient, p_summary, l_subject, l_body);
       insert_row(p_recipient, p_ticket_id, p_event_code, 'DIGEST', 'NEW', l_subject, l_body, l_digest, p_actor, p_task_id, p_link);
-      p_counts(3) := p_counts(3) + 1;
+      p_counts(c_cnt_digest) := p_counts(c_cnt_digest) + 1;
     END IF;
   END notify_one;
+
+  -- One e-mail recipient: QUEUED when it goes, otherwise SKIPPED with the reason. p_reason
+  -- arrives set (ACTOR) or NULL; the rest of the design's order is decided here.
+  PROCEDURE mail_one(
+    p_event_code IN VARCHAR2, p_ticket_id IN NUMBER, p_app_id IN NUMBER, p_recipient IN NUMBER,
+    p_email IN VARCHAR2, p_by_role IN VARCHAR2, p_active IN VARCHAR2, p_reason IN VARCHAR2,
+    p_ticket_no IN VARCHAR2, p_summary IN VARCHAR2, p_actor IN NUMBER, p_task_id IN NUMBER,
+    p_link IN VARCHAR2, p_is_direct IN VARCHAR2, p_counts IN OUT NOCOPY apex_t_number) IS
+    l_reason  VARCHAR2(30) := p_reason;
+    l_subject VARCHAR2(500 CHAR);
+    l_body    CLOB;
+  BEGIN
+    IF l_reason IS NULL AND p_active = 'N' THEN
+      l_reason := afh_notification_int_pkg.c_skip_template;
+    END IF;
+    IF l_reason IS NULL THEN
+      l_reason := afh_notification_int_pkg.email_skip_reason(p_recipient, p_app_id, p_ticket_id, p_event_code,
+                                                             p_by_role, p_is_direct);
+    END IF;
+    IF l_reason IS NULL AND p_email IS NULL THEN
+      l_reason := afh_notification_int_pkg.c_skip_no_address;
+    END IF;
+    IF l_reason IS NOT NULL THEN
+      insert_row(p_recipient, p_ticket_id, p_event_code, 'EMAIL', 'SKIPPED',
+                 SUBSTR(p_ticket_no || ' - ' || afh_notification_int_pkg.event_label(p_event_code), 1, 500),
+                 NULL, NULL, p_actor, p_task_id, p_link, l_reason);
+      p_counts(c_cnt_skipped) := p_counts(c_cnt_skipped) + 1;
+      RETURN;
+    END IF;
+    render(p_event_code, 'EMAIL', p_ticket_id, p_recipient, p_summary, l_subject, l_body);
+    insert_row(p_recipient, p_ticket_id, p_event_code, 'EMAIL', 'QUEUED', l_subject, l_body, NULL, p_actor, p_task_id, p_link);
+    afh_notification_int_pkg.request_send;   -- goes out when the caller commits
+    p_counts(c_cnt_email) := p_counts(c_cnt_email) + 1;
+    g_mailed.EXTEND;
+    g_mailed(g_mailed.COUNT) := p_recipient;
+  END mail_one;
 
   -- Audit: one NOTIFICATION_RAISED per call (never per row), non-public, skipped
   -- when nothing was created so an event with no audience leaves no trace.
   PROCEDURE audit_raise(p_ticket_id IN NUMBER, p_event_code IN VARCHAR2, p_counts IN apex_t_number) IS
   BEGIN
-    IF p_counts(1) + p_counts(2) + p_counts(3) = 0 THEN
+    IF p_counts(c_cnt_in_app) + p_counts(c_cnt_email) + p_counts(c_cnt_digest) + p_counts(c_cnt_skipped) = 0 THEN
       RETURN;
     END IF;
     afh_audit_pkg.log_event(
       p_entity_type => afh_audit_pkg.c_entity_ticket, p_entity_id => p_ticket_id,
       p_event_code  => 'NOTIFICATION_RAISED', p_ticket_id => p_ticket_id,
       p_after_facts => afh_audit_pkg.json_obj(
-        apex_t_varchar2('event_code', 'in_app', 'email', 'digest'),
-        apex_t_varchar2(p_event_code, TO_CHAR(p_counts(1)), TO_CHAR(p_counts(2)), TO_CHAR(p_counts(3)))),
+        apex_t_varchar2('event_code', 'in_app', 'email', 'digest', 'email_skipped'),
+        apex_t_varchar2(p_event_code, TO_CHAR(p_counts(c_cnt_in_app)), TO_CHAR(p_counts(c_cnt_email)),
+                        TO_CHAR(p_counts(c_cnt_digest)), TO_CHAR(p_counts(c_cnt_skipped)))),
       p_summary     => 'Notifications raised for ' || p_event_code, p_is_public => 'N');
   END audit_raise;
+
+  -- In-app and digest: the target plus followers (not for personal events), the actor left out.
+  PROCEDURE raise_in_app(
+    p_event_code IN VARCHAR2, p_ticket_id IN NUMBER, p_target_user_id IN NUMBER, p_task_id IN NUMBER,
+    p_summary IN VARCHAR2, p_notify_actor IN VARCHAR2, p_actor IN NUMBER, p_personal IN VARCHAR2,
+    p_link IN VARCHAR2, p_counts IN OUT NOCOPY apex_t_number) IS
+    l_direct VARCHAR2(1);
+    l_on     BOOLEAN := in_app_active(p_event_code);
+  BEGIN
+    FOR r IN (SELECT u.user_id, u.email
+                FROM afh_users u
+               WHERE u.is_active = 'Y'
+                 AND (u.user_id = p_target_user_id
+                      OR (p_personal = 'N'
+                          AND u.user_id IN (SELECT f.user_id FROM afh_followers f WHERE f.ticket_id = p_ticket_id)))
+                 AND (p_notify_actor = 'Y' OR p_actor IS NULL OR u.user_id <> p_actor)
+               ORDER BY u.user_id) LOOP
+      l_direct := CASE WHEN r.user_id = p_target_user_id
+                        AND p_event_code IN (c_ev_assignment, c_ev_info_request, c_ev_test_request)
+                       THEN 'Y' ELSE 'N' END;
+      notify_one(p_event_code, p_ticket_id, r.user_id, l_direct, p_summary, p_actor, p_task_id,
+                 p_link, r.email IS NOT NULL, l_on, p_counts);
+    END LOOP;
+  END raise_in_app;
+
+  -- E-mail: whoever the EMAIL template names. A role (reporter, assignee, owner, target) keeps
+  -- the person who acted when to_actor = 'Y'; a follower who acted is always left out.
+  PROCEDURE raise_mail(
+    p_event_code IN VARCHAR2, p_ticket_id IN NUMBER, p_target_user_id IN NUMBER, p_task_id IN NUMBER,
+    p_summary IN VARCHAR2, p_notify_actor IN VARCHAR2, p_actor IN NUMBER, p_personal IN VARCHAR2,
+    p_link IN VARCHAR2, p_covered IN apex_t_number, p_counts IN OUT NOCOPY apex_t_number) IS
+    l_r      t_mail_rules := mail_rules(p_event_code);
+    l_direct VARCHAR2(1);
+    l_rep    NUMBER;
+    l_asg    NUMBER;
+    l_own    NUMBER;
+    l_app    NUMBER;
+    l_no     afh_tickets.ticket_no%TYPE;
+    l_fol    VARCHAR2(1) := CASE WHEN l_r.to_followers = 'Y' AND p_personal = 'N' THEN 'Y' ELSE 'N' END;
+    l_reason VARCHAR2(30);
+  BEGIN
+    SELECT t.reporter_user_id, t.assignee_user_id, t.owner_user_id, t.application_id, t.ticket_no
+      INTO l_rep, l_asg, l_own, l_app, l_no
+      FROM afh_tickets t WHERE t.ticket_id = p_ticket_id;
+    FOR r IN (SELECT x.user_id, x.email, x.by_role
+                FROM (SELECT u.user_id, u.email,
+                             CASE WHEN (l_r.to_reporter = 'Y' AND u.user_id = l_rep)
+                                    OR (l_r.to_assignee = 'Y' AND u.user_id = l_asg)
+                                    OR (l_r.to_owner    = 'Y' AND u.user_id = l_own)
+                                    OR (l_r.to_target   = 'Y' AND u.user_id = p_target_user_id)
+                                  THEN 'Y' ELSE 'N' END AS by_role,
+                             CASE WHEN l_fol = 'Y' AND EXISTS (SELECT 1 FROM afh_followers f
+                                                                WHERE f.ticket_id = p_ticket_id AND f.user_id = u.user_id)
+                                  THEN 'Y' ELSE 'N' END AS by_follow
+                        FROM afh_users u
+                       WHERE u.is_active = 'Y') x
+               WHERE x.by_role = 'Y' OR x.by_follow = 'Y'
+               ORDER BY x.user_id) LOOP
+      l_reason := CASE WHEN p_actor IS NOT NULL AND r.user_id = p_actor
+                        AND p_notify_actor = 'N'
+                        AND NOT (r.by_role = 'Y' AND l_r.to_actor = 'Y')
+                       THEN afh_notification_int_pkg.c_skip_actor
+                       WHEN r.user_id MEMBER OF p_covered
+                       THEN afh_notification_int_pkg.c_skip_covered END;
+      l_direct := CASE WHEN r.user_id = p_target_user_id
+                        AND p_event_code IN (c_ev_assignment, c_ev_info_request, c_ev_test_request)
+                       THEN 'Y' ELSE 'N' END;
+      mail_one(p_event_code, p_ticket_id, l_app, r.user_id, r.email, r.by_role, l_r.is_active, l_reason,
+               l_no, p_summary, p_actor, p_task_id, p_link, l_direct, p_counts);
+    END LOOP;
+  END raise_mail;
 
   PROCEDURE raise_event(
     p_event_code     IN VARCHAR2,
@@ -388,12 +535,13 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     p_target_user_id IN NUMBER   DEFAULT NULL,
     p_task_id        IN NUMBER   DEFAULT NULL,
     p_summary        IN VARCHAR2 DEFAULT NULL,
-    p_notify_actor   IN VARCHAR2 DEFAULT 'N') IS
+    p_notify_actor   IN VARCHAR2 DEFAULT 'N',
+    p_dedupe_mail    IN VARCHAR2 DEFAULT 'N') IS
     l_actor  NUMBER := afh_security_pkg.current_user_id;
+    l_covered apex_t_number := apex_t_number();
     l_no     afh_tickets.ticket_no%TYPE;
     l_link   VARCHAR2(500 CHAR);
-    l_counts apex_t_number := apex_t_number(0, 0, 0);
-    l_direct VARCHAR2(1);
+    l_counts apex_t_number := apex_t_number(0, 0, 0, 0);
     -- "Assigned to you", "Information requested from you", "Test requested from you" and "You were
     -- mentioned" speak to one person: followers never receive them.
     l_personal VARCHAR2(1) := CASE WHEN is_direct_event(p_event_code) THEN 'Y' ELSE 'N' END;
@@ -406,20 +554,15 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
         afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'The ticket does not exist.');
     END;
     l_link := afh_notification_int_pkg.in_app_link(l_no);
-    FOR r IN (SELECT u.user_id, u.email
-                FROM afh_users u
-               WHERE u.is_active = 'Y'
-                 AND (u.user_id = p_target_user_id
-                      OR (l_personal = 'N'
-                          AND u.user_id IN (SELECT f.user_id FROM afh_followers f WHERE f.ticket_id = p_ticket_id)))
-                 AND (p_notify_actor = 'Y' OR l_actor IS NULL OR u.user_id <> l_actor)
-               ORDER BY u.user_id) LOOP
-      l_direct := CASE WHEN r.user_id = p_target_user_id
-                        AND p_event_code IN (c_ev_assignment, c_ev_info_request, c_ev_test_request)
-                       THEN 'Y' ELSE 'N' END;
-      notify_one(p_event_code, p_ticket_id, r.user_id, l_direct, p_summary, l_actor, p_task_id,
-                 l_link, r.email IS NOT NULL, l_counts);
-    END LOOP;
+    raise_in_app(p_event_code, p_ticket_id, p_target_user_id, p_task_id, p_summary, p_notify_actor,
+                 l_actor, l_personal, l_link, l_counts);
+    IF p_dedupe_mail = 'Y' AND g_mailed_ticket = p_ticket_id THEN
+      l_covered := g_mailed;
+    END IF;
+    g_mailed        := apex_t_number();
+    g_mailed_ticket := p_ticket_id;
+    raise_mail(p_event_code, p_ticket_id, p_target_user_id, p_task_id, p_summary, p_notify_actor,
+               l_actor, l_personal, l_link, l_covered, l_counts);
     audit_raise(p_ticket_id, p_event_code, l_counts);
   END raise_event;
 
@@ -480,15 +623,31 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     RETURN afh_notification_int_pkg.ticket_link(p_ticket_id);
   END ticket_link;
 
+  -- Recipients as audit facts: 'reporter,assignee,...' for the six to_* flags.
+  FUNCTION recipients_text(p_rep IN VARCHAR2, p_asg IN VARCHAR2, p_own IN VARCHAR2,
+                           p_tgt IN VARCHAR2, p_fol IN VARCHAR2, p_act IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN LTRIM(CASE WHEN p_rep = 'Y' THEN ',reporter' END || CASE WHEN p_asg = 'Y' THEN ',assignee' END
+              || CASE WHEN p_own = 'Y' THEN ',owner' END    || CASE WHEN p_tgt = 'Y' THEN ',target' END
+              || CASE WHEN p_fol = 'Y' THEN ',followers' END || CASE WHEN p_act = 'Y' THEN ',actor' END, ',');
+  END recipients_text;
+
   PROCEDURE upsert_template(
     p_event_code       IN VARCHAR2,
     p_channel_code     IN VARCHAR2,
     p_subject_template IN VARCHAR2,
     p_body_template    IN CLOB,
     p_is_active        IN VARCHAR2 DEFAULT 'Y',
-    p_description      IN VARCHAR2 DEFAULT NULL) IS
+    p_description      IN VARCHAR2 DEFAULT NULL,
+    p_to_reporter      IN VARCHAR2 DEFAULT NULL,
+    p_to_assignee      IN VARCHAR2 DEFAULT NULL,
+    p_to_owner         IN VARCHAR2 DEFAULT NULL,
+    p_to_target        IN VARCHAR2 DEFAULT NULL,
+    p_to_followers     IN VARCHAR2 DEFAULT NULL,
+    p_to_actor         IN VARCHAR2 DEFAULT NULL) IS
     l_id     NUMBER;
     l_before CLOB;
+    l_t      afh_notification_templates%ROWTYPE;
   BEGIN
     afh_security_pkg.assert_admin;
     IF p_event_code IS NULL OR NOT REGEXP_LIKE(p_event_code, '^[A-Z][A-Z0-9_]{0,29}$')
@@ -498,29 +657,54 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
         'A template needs an uppercase event code, a valid channel, a subject, and a body.');
     END IF;
     assert_yn(p_is_active, 'Active flag');
+    IF p_to_reporter  IS NOT NULL THEN assert_yn(p_to_reporter,  'Reporter');  END IF;
+    IF p_to_assignee  IS NOT NULL THEN assert_yn(p_to_assignee,  'Assignee');  END IF;
+    IF p_to_owner     IS NOT NULL THEN assert_yn(p_to_owner,     'Owner');     END IF;
+    IF p_to_target    IS NOT NULL THEN assert_yn(p_to_target,    'Addressed person'); END IF;
+    IF p_to_followers IS NOT NULL THEN assert_yn(p_to_followers, 'Followers'); END IF;
+    IF p_to_actor     IS NOT NULL THEN assert_yn(p_to_actor,     'Person who acted'); END IF;
     BEGIN
-      SELECT t.notification_template_id,
-             afh_audit_pkg.json_obj(apex_t_varchar2('subject_template', 'is_active'),
-                                    apex_t_varchar2(t.subject_template, t.is_active))
-        INTO l_id, l_before
+      SELECT * INTO l_t
         FROM afh_notification_templates t
        WHERE t.event_code = p_event_code AND t.channel_code = p_channel_code;
+      l_id := l_t.notification_template_id;
+      l_before := afh_audit_pkg.json_obj(apex_t_varchar2('subject_template', 'is_active', 'recipients'),
+                    apex_t_varchar2(l_t.subject_template, l_t.is_active,
+                      recipients_text(l_t.to_reporter, l_t.to_assignee, l_t.to_owner,
+                                      l_t.to_target, l_t.to_followers, l_t.to_actor)));
       UPDATE afh_notification_templates t
          SET t.subject_template = p_subject_template, t.body_template = p_body_template,
-             t.is_active = p_is_active, t.description = p_description
+             t.is_active = p_is_active, t.description = p_description,
+             t.to_reporter  = NVL(p_to_reporter,  t.to_reporter),
+             t.to_assignee  = NVL(p_to_assignee,  t.to_assignee),
+             t.to_owner     = NVL(p_to_owner,     t.to_owner),
+             t.to_target    = NVL(p_to_target,    t.to_target),
+             t.to_followers = NVL(p_to_followers, t.to_followers),
+             t.to_actor     = NVL(p_to_actor,     t.to_actor)
        WHERE t.notification_template_id = l_id;
     EXCEPTION
       WHEN NO_DATA_FOUND THEN
         INSERT INTO afh_notification_templates (event_code, channel_code, subject_template, body_template, is_active, description)
         VALUES (p_event_code, p_channel_code, p_subject_template, p_body_template, p_is_active, p_description)
         RETURNING notification_template_id INTO l_id;
+        UPDATE afh_notification_templates t
+           SET t.to_reporter  = NVL(p_to_reporter,  t.to_reporter),
+               t.to_assignee  = NVL(p_to_assignee,  t.to_assignee),
+               t.to_owner     = NVL(p_to_owner,     t.to_owner),
+               t.to_target    = NVL(p_to_target,    t.to_target),
+               t.to_followers = NVL(p_to_followers, t.to_followers),
+               t.to_actor     = NVL(p_to_actor,     t.to_actor)
+         WHERE t.notification_template_id = l_id;
     END;
+    SELECT * INTO l_t FROM afh_notification_templates t WHERE t.notification_template_id = l_id;
     afh_audit_pkg.log_event(
       p_entity_type  => afh_audit_pkg.c_entity_template, p_entity_id => l_id,
       p_event_code   => 'TEMPLATE_CHANGED', p_before_facts => l_before,
       p_after_facts  => afh_audit_pkg.json_obj(
-        apex_t_varchar2('event_code', 'channel_code', 'subject_template', 'is_active'),
-        apex_t_varchar2(p_event_code, p_channel_code, p_subject_template, p_is_active)),
+        apex_t_varchar2('event_code', 'channel_code', 'subject_template', 'is_active', 'recipients'),
+        apex_t_varchar2(p_event_code, p_channel_code, p_subject_template, p_is_active,
+                        recipients_text(l_t.to_reporter, l_t.to_assignee, l_t.to_owner,
+                                        l_t.to_target, l_t.to_followers, l_t.to_actor))),
       p_summary      => 'Template ' || p_event_code || '/' || p_channel_code || ' saved', p_is_public => 'N');
   END upsert_template;
 
@@ -549,15 +733,21 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     l_max     PLS_INTEGER := GREATEST(NVL(p_max_rows, 200), 1);
     l_enabled BOOLEAN := afh_security_pkg.config_yn('MAIL_ENABLED', 'N') = 'Y';
     l_retries PLS_INTEGER := afh_security_pkg.config_number('MAIL_MAX_RETRIES', c_max_retries);
+    l_stale   PLS_INTEGER;
   BEGIN
     IF l_enabled THEN
       afh_notification_int_pkg.reconcile_relay;      -- verdicts for earlier SENT rows first
+      l_stale := afh_notification_int_pkg.skip_stale;   -- old, never-tried mail is not sent late
       afh_notification_int_pkg.batch_commit;
       l_unpushed := afh_notification_int_pkg.has_unpushed_mail;
     END IF;
+    -- a failed attempt waits before the next one: 15 s, then 60 s, then 240 s
     SELECT n.notification_id BULK COLLECT INTO l_ids
       FROM afh_notifications n
      WHERE n.channel_code = 'EMAIL' AND n.state_code = 'QUEUED'
+       AND (n.last_attempt_at IS NULL OR NOT l_enabled
+            OR n.last_attempt_at <= SYSTIMESTAMP
+                 - NUMTODSINTERVAL(afh_notification_int_pkg.retry_wait_seconds(n.delivery_attempts), 'SECOND'))
      ORDER BY n.notification_id
      FETCH FIRST l_max ROWS ONLY;
     IF l_ids.COUNT = 0 AND NOT l_unpushed THEN

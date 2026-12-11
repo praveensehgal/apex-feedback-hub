@@ -321,6 +321,23 @@ wwv_flow_imp_page.create_page_item(
 ,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
   'value_protected', 'Y')).to_clob
 );
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71000000000001300)
+,p_name=>'P610_HUB_APP_ID'
+,p_source_data_type=>'NUMBER'
+,p_item_sequence=>85
+,p_item_plug_id=>wwv_flow_imp.id(71000000000001010)
+,p_prompt=>'Hub application ID for mail links'
+,p_display_as=>'NATIVE_NUMBER_FIELD'
+,p_cSize=>10
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_inline_help_text=>'Leave empty when its users open this Hub. Set it when the application is in another workspace and its users open a copy of the Hub there.'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'number_alignment', 'left',
+  'virtual_keyboard', 'decimal')).to_clob
+);
 wwv_flow_imp_page.create_page_validation(
  p_id=>wwv_flow_imp.id(71000000000001230)
 ,p_validation_name=>'App key format'
@@ -382,6 +399,7 @@ wwv_flow_imp_page.create_page_process(
 '      p_description         => :P610_DESCRIPTION,',
 '      p_min_adapter_version => :P610_MIN_ADAPTER_VERSION);',
 '  END IF;',
+'  afh_registry_pkg.set_hub_app_id(:P610_APPLICATION_ID, :P610_HUB_APP_ID);',
 'END;'))
 ,p_process_clob_language=>'PLSQL'
 ,p_error_display_location=>'INLINE_IN_NOTIFICATION'
@@ -441,8 +459,8 @@ wwv_flow_imp_page.create_page_process(
 ,p_process_name=>'Load application'
 ,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
 'BEGIN',
-'  SELECT app_key, display_name, apex_app_id, owner_user_id, identity_mode, min_adapter_version, description, is_active',
-'    INTO :P610_APP_KEY, :P610_DISPLAY_NAME, :P610_APEX_APP_ID, :P610_OWNER_USER_ID, :P610_IDENTITY_MODE, :P610_MIN_ADAPTER_VERSION, :P610_DESCRIPTION, :P610_IS_ACTIVE',
+'  SELECT app_key, display_name, apex_app_id, owner_user_id, identity_mode, min_adapter_version, description, is_active, hub_app_id',
+'    INTO :P610_APP_KEY, :P610_DISPLAY_NAME, :P610_APEX_APP_ID, :P610_OWNER_USER_ID, :P610_IDENTITY_MODE, :P610_MIN_ADAPTER_VERSION, :P610_DESCRIPTION, :P610_IS_ACTIVE, :P610_HUB_APP_ID',
 '    FROM afh_v_applications',
 '   WHERE application_id = :P610_APPLICATION_ID;',
 'END;'))

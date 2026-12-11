@@ -74,10 +74,12 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
     o_digest         OUT VARCHAR2);         -- NONE | DAILY | WEEKLY
 
   -- ----------------------------------------------------------------- raising events (package code)
-  -- Fan out one event: recipients = p_target_user_id (direct) plus active followers of
-  -- the ticket, minus the actor (unless p_notify_actor='Y'), each through resolve_channels.
-  -- Direct events (is_direct_event) go to p_target_user_id only, never to followers.
-  -- Creates IN_APP rows (state NEW), EMAIL rows (state QUEUED), DIGEST rows (state NEW).
+  -- Fan out one event. In-app and digest: p_target_user_id plus active followers of the ticket,
+  -- minus the actor (unless p_notify_actor='Y'), each through resolve_channels; direct events
+  -- (is_direct_event) go to p_target_user_id only. E-mail: whoever the event's EMAIL template
+  -- names (to_reporter, to_assignee, to_owner, to_target, to_followers; to_actor keeps the actor
+  -- when a role names them). Creates IN_APP rows (state NEW), DIGEST rows (state NEW), EMAIL
+  -- rows in state QUEUED, or SKIPPED with skip_reason for a mail that is not sent.
   -- Restricted facts are never placed in subject/body. Runs in the caller's transaction.
   PROCEDURE raise_event(
     p_event_code     IN VARCHAR2,
@@ -85,7 +87,9 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
     p_target_user_id IN NUMBER   DEFAULT NULL,
     p_task_id        IN NUMBER   DEFAULT NULL,
     p_summary        IN VARCHAR2 DEFAULT NULL,    -- short safe text, e.g. 'Status changed to Accepted'
-    p_notify_actor   IN VARCHAR2 DEFAULT 'N');
+    p_notify_actor   IN VARCHAR2 DEFAULT 'N',
+    p_dedupe_mail    IN VARCHAR2 DEFAULT 'N');    -- 'Y': no mail to anyone the previous raise_event call
+                                                  -- on the same ticket mailed (SKIPPED, COVERED)
 
   -- ----------------------------------------------------------------- in-app (current user)
   PROCEDURE mark_read(p_notification_id IN NUMBER);
@@ -94,7 +98,7 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
 
   -- ----------------------------------------------------------------- templates and rendering
   -- Render subject/body for an event using afh_notification_templates (#TICKET_NO#,
-  -- #TITLE#, #STATUS#, #ACTOR#, #APPLICATION#, #SUMMARY#, #LINK#, #RECIPIENT#; DIGEST
+  -- #TITLE#, #STATUS#, #ACTOR#, #APPLICATION#, #SUMMARY#, #LINK#, #RECIPIENT#, #ASSIGNEE#; DIGEST
   -- channel also #ITEMS#). Falls back to a built-in plain template when none is active.
   PROCEDURE render(
     p_event_code   IN  VARCHAR2,
@@ -106,14 +110,21 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
     o_body         OUT CLOB);
   -- Hub link for a ticket: config BASE_URL || 'f?p=' || FEEDBACK_APP_ID || ':11::::11:P11_TICKET_NO:' || no (page 11 redirects to 10)
   FUNCTION ticket_link(p_ticket_id IN NUMBER) RETURN VARCHAR2;
-  -- Admin template maintenance (audit TEMPLATE_CHANGED)
+  -- Admin template maintenance (audit TEMPLATE_CHANGED). p_to_*: who gets the mail of an EMAIL
+  -- row (Y/N); NULL keeps the stored value (a new row takes the column default).
   PROCEDURE upsert_template(
     p_event_code       IN VARCHAR2,
     p_channel_code     IN VARCHAR2,
     p_subject_template IN VARCHAR2,
     p_body_template    IN CLOB,
     p_is_active        IN VARCHAR2 DEFAULT 'Y',
-    p_description      IN VARCHAR2 DEFAULT NULL);
+    p_description      IN VARCHAR2 DEFAULT NULL,
+    p_to_reporter      IN VARCHAR2 DEFAULT NULL,
+    p_to_assignee      IN VARCHAR2 DEFAULT NULL,
+    p_to_owner         IN VARCHAR2 DEFAULT NULL,
+    p_to_target        IN VARCHAR2 DEFAULT NULL,
+    p_to_followers     IN VARCHAR2 DEFAULT NULL,
+    p_to_actor         IN VARCHAR2 DEFAULT NULL);
 
   -- ----------------------------------------------------------------- delivery (jobs)
   -- Process QUEUED EMAIL rows oldest first: MAIL_ENABLED='N' -> SKIPPED_DISABLED;

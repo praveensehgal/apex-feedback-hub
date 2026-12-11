@@ -436,7 +436,9 @@ The screenshot is drawn from the page itself (html2canvas), not taken by the ope
 It handles normal APEX pages well. Charts drawn on canvas, frozen grid headers and very heavy
 pages can come out partly blank, and the ticket then records the screenshot as `PARTIAL`. Users
 can always paste or upload their own image instead. Adapter 1.0.3 captures the visible area to
-keep heavy pages responsive.
+keep heavy pages responsive. Adapter 1.0.4 also draws pages whose stylesheets use `color-mix()` or
+another modern colour function; before it, one such colour failed the whole screenshot. From 1.0.4
+a screenshot that cannot be drawn writes its cause to the browser console as `[AFH] screenshot failed`.
 
 ### How do I know which adapter version a host runs?
 
@@ -579,13 +581,42 @@ one from the timeline with `afh_comment_pkg.archive_comment`, which is also audi
 
 Every material change on a ticket raises an *event*: new ticket, assignment, mention, comment,
 information request and response, status change, priority change, release change, ready for
-testing, test request and outcome, resolution, rejection, closure, reopening, and duplicate merge. An
-assignment, mention, information request or test request goes only to the person it is aimed at.
-Every other event goes to the ticket's followers. The person who caused the event isn't notified.
-Each recipient's preferences decide the channel:
+testing, test request and outcome, resolution, rejection, closure, reopening, and duplicate merge.
 
-- **In-app:** always available. The bell, the Notification Center (page 50) and My Work.
-- **E-mail:** sent immediately, or collected into a daily or weekly digest.
+- **In-app:** an assignment, mention, information request or test request goes only to the person
+  it is aimed at; every other event goes to the ticket's followers. The person who caused the event
+  isn't notified. The bell, the Notification Center (page 50) and My Work show them.
+- **E-mail:** the event's e-mail template says who gets it (see *Who gets each e-mail?*). Followers'
+  mail can also be collected into a daily or weekly digest.
+
+### Who gets each e-mail?
+
+Each e-mail template on Notification Templates (page 65) names its recipients by role: the person
+who submitted the ticket, the assignee, the owner, the person the event is about (the one assigned,
+mentioned or asked), and the followers. A last switch keeps the person who made the change when one
+of those roles names them, so a submitter gets the confirmation of their own ticket and an admin who
+assigns a ticket to themselves still gets "Assigned". Open an e-mail template to change them.
+
+| E-mail | Starting recipients |
+|---|---|
+| New ticket | The submitter only |
+| Assigned | The assignee and the submitter |
+| Resolved, Closed | The submitter, and followers whose preset includes it |
+| Information requested, Test requested, Mentioned | The person asked or mentioned |
+| Everything else | The person the event is about, and followers whose preset includes it |
+
+A person named by a role gets the mail whatever their preset, unless they muted the ticket, turned
+that event off, or chose In-app only. Followers get it only when their preset includes the event. A
+template that is not **Active** sends nothing. When one status change also has its own e-mail
+(resolved, closed, rejected, reopened ...), nobody gets a second "Status changed" mail for it.
+
+### Why did someone not get an e-mail?
+
+Integration Health (page 67), **Mail log**, lists every e-mail of the last 14 days. A mail that was not
+sent says why: the person who acted, template inactive, ticket muted, turned off by the recipient,
+recipient chose In-app only, not in the recipient's preset, no e-mail address, too old to send, or sent
+as the specific mail. While someone *acts as* another user, that user is the one who acted, and mail
+for them goes to their real address, not to the tester.
 
 ### What are the notification presets?
 
@@ -600,7 +631,9 @@ also override single events.
 | Weekly digest | Same as daily | Everything else, Mondays 06:00 |
 | In-app only | None | None |
 
-`DEFAULT_NOTIFY_PRESET` sets the preset for users who haven't chosen one.
+`DEFAULT_NOTIFY_PRESET` sets the preset for users who haven't chosen one. The preset decides the mail
+a user gets as a follower; mail sent to them because of their role on the ticket ignores it, except
+In-app only (see *Who gets each e-mail?*).
 
 ### Can a user miss an assignment by turning e-mail off?
 
@@ -618,7 +651,7 @@ me too", or are assigned to it. They can also press **Follow** on any ticket.
 | | Unfollow | Mute |
 |---|---|---|
 | Effect | Removes the user from the ticket's followers | Keeps them as a follower and silences the ticket |
-| Receives | Nothing more, unless directly assigned or asked something later | No e-mail and no in-app alerts, except direct tasks (assignment, question, test request), which still appear in-app |
+| Receives | Nothing more, unless directly assigned or asked something later | No e-mail and no in-app alerts, except direct tasks (assignment, question, test request), which still appear in-app and are still mailed |
 | Refused when | The user is the assignee, or has an open assignment or information request on the ticket | The user is the assignee |
 | Undo | Follow again | Unmute |
 
@@ -646,8 +679,11 @@ seconds), then look at your SMTP server.
 
 `SENT` in the Hub means the mail was handed to APEX. Whether your SMTP server accepted it shows in
 `APEX_MAIL_LOG`, and the Hub checks that log and reports relay failures on Integration Health.
-A temporary failure is retried up to `MAIL_MAX_RETRIES` times (default 3). After that the mail is
-marked failed, and an admin can retry it from Integration Health (page 67).
+A temporary failure is retried up to `MAIL_MAX_RETRIES` times (default 3), waiting 15 seconds, then 60,
+then 240 between tries. After that the mail is marked failed, and an admin can retry it from Integration
+Health (page 67). A mail still waiting after `MAIL_STALE_HOURS` (default 24) without a single try, for
+example because mail was off or the worker was stopped, is not sent late; the Mail log shows it as too
+old to send.
 
 ### What has to be in place for e-mail?
 
@@ -706,7 +742,9 @@ write it for them. The root cause is never mailed. Restricted facts (page items,
 
 ### Where does the link in the mail go?
 
-To `BASE_URL/f?p=<FEEDBACK_APP_ID>:11::::11:P11_TICKET_NO:FB-0203`. Page 11 (*Open Ticket*)
+To `BASE_URL/f?p=<FEEDBACK_APP_ID>:11::::11:P11_TICKET_NO:FB-0203`. When the host application is in
+another workspace and its users open a copy of the Hub there, set that copy's ID as **Hub application
+ID for mail links** on the application's registration (page 610); its tickets then link to it. Page 11 (*Open Ticket*)
 requires sign-in, checks that the user may view the ticket, then redirects to the ticket page with
 a properly checksummed URL. Linking straight to page 10 fails with *Session state protection
 violation*, because a mail built by a job has no APEX session to compute a checksum. Releases
@@ -716,9 +754,9 @@ before 1.0.58 linked to page 10 directly.
 
 Yes, on Notification Templates (page 65), per event and channel. Placeholders include
 `#TICKET_NO#`, `#TITLE#`, `#STATUS#`, `#ACTOR#`, `#APPLICATION#`, `#ENVIRONMENT#`, `#SUMMARY#`,
-`#LINK#` and `#RECIPIENT#`, plus `#ITEMS#` for digests. A template an admin has edited is never
-overwritten by a later install or upgrade. If no active template exists for an event, a built-in
-plain template is used.
+`#LINK#`, `#RECIPIENT#` and `#ASSIGNEE#`, plus `#ITEMS#` for digests. A template an admin has edited is
+never overwritten by a later install or upgrade. An inactive template sends nothing; an event with no
+template at all uses a built-in plain text.
 
 ### Why do the standard templates avoid dashes and curly quotes?
 

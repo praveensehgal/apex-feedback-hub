@@ -1,7 +1,7 @@
 # APEX Feedback Hub
 
-Version **0.1.1** (application Release 1.0.76), built 2026-12-10T23:15:45Z
-from commit bd0f66c.
+Version **0.1.1** (application Release 1.0.79), built 2026-12-11T13:58:17Z
+from commit 1eedf06.
 
 In-application feedback capture and ticket management for Oracle APEX. Users press a Feedback
 button on any integrated APEX page; the Hub opens in an overlay, captures the page context and a

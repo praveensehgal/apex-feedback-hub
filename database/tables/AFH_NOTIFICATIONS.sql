@@ -49,5 +49,17 @@ BEGIN
   END IF;
 END;
 /
+-- Added in Release 1.0.77: why an e-mail was not created (state SKIPPED).
+DECLARE
+  l_cnt PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_tab_columns
+   WHERE table_name = 'AFH_NOTIFICATIONS' AND column_name = 'SKIP_REASON';
+  IF l_cnt = 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE afh_notifications ADD (skip_reason VARCHAR2(30 CHAR))';
+  END IF;
+END;
+/
 COMMENT ON TABLE afh_notifications IS 'In-app, e-mail and digest notification records';
 COMMENT ON COLUMN afh_notifications.apex_mail_id IS 'APEX_MAIL id of the queued e-mail (EMAIL channel); joined to APEX_MAIL_LOG to reconcile the relay outcome';
+COMMENT ON COLUMN afh_notifications.skip_reason IS 'EMAIL rows in state SKIPPED: ACTOR, TEMPLATE_OFF, MUTED, TURNED_OFF, IN_APP_ONLY, PRESET, NO_ADDRESS or STALE';

@@ -165,6 +165,52 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
                  p_event_code, o_in_app, o_email, o_digest);
   END resolve_core;
 
+  FUNCTION email_skip_reason(
+    p_user_id        IN NUMBER,
+    p_application_id IN NUMBER,
+    p_ticket_id      IN NUMBER,
+    p_event_code     IN VARCHAR2,
+    p_by_role        IN VARCHAR2,
+    p_is_direct      IN VARCHAR2 DEFAULT 'N') RETURN VARCHAR2 IS
+    l_in_app VARCHAR2(1);
+    l_email  VARCHAR2(1);
+    l_digest VARCHAR2(30);
+    l_preset VARCHAR2(30);
+  BEGIN
+    IF p_ticket_id IS NOT NULL AND NVL(p_is_direct, 'N') = 'N'
+       AND afh_notification_pkg.is_muted(p_ticket_id, p_user_id) THEN
+      RETURN c_skip_muted;
+    END IF;
+    -- An explicit choice for this event wins: per application first, then global.
+    IF (p_application_id IS NOT NULL
+        AND apply_override(p_user_id, p_application_id, p_event_code, FALSE, l_in_app, l_email))
+       OR apply_override(p_user_id, NULL, p_event_code, FALSE, l_in_app, l_email) THEN
+      RETURN CASE WHEN l_email = 'Y' THEN NULL ELSE c_skip_turned_off END;
+    END IF;
+    l_preset := afh_notification_pkg.effective_preset(p_application_id, p_user_id);
+    IF p_by_role = 'Y' THEN
+      RETURN CASE WHEN l_preset = afh_notification_pkg.c_preset_in_app THEN c_skip_in_app_only END;
+    END IF;
+    apply_preset(l_preset, p_event_code, l_in_app, l_email, l_digest);
+    RETURN CASE WHEN l_email = 'Y' THEN NULL ELSE c_skip_preset END;
+  END email_skip_reason;
+
+  FUNCTION skip_reason_label(p_reason IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN CASE p_reason
+      WHEN c_skip_actor       THEN 'The person who acted'
+      WHEN c_skip_template    THEN 'Template inactive'
+      WHEN c_skip_muted       THEN 'Ticket muted'
+      WHEN c_skip_turned_off  THEN 'Turned off by the recipient'
+      WHEN c_skip_in_app_only THEN 'Recipient chose In-app only'
+      WHEN c_skip_preset      THEN 'Not in the recipient''s preset'
+      WHEN c_skip_no_address  THEN 'No e-mail address'
+      WHEN c_skip_stale       THEN 'Too old to send'
+      WHEN c_skip_covered     THEN 'Sent as the specific mail'
+      ELSE p_reason
+    END;
+  END skip_reason_label;
+
   FUNCTION channel_decision(
     p_user_id        IN NUMBER,
     p_application_id IN NUMBER,
@@ -191,12 +237,20 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
   FUNCTION ticket_link(p_ticket_id IN NUMBER) RETURN VARCHAR2 IS
     l_base   VARCHAR2(2000 CHAR) := TRIM(afh_security_pkg.config_value('BASE_URL'));
     l_app_id VARCHAR2(30 CHAR)   := TRIM(afh_security_pkg.config_value('FEEDBACK_APP_ID'));
+    l_hub    afh_applications.hub_app_id%TYPE;
     l_no     afh_tickets.ticket_no%TYPE;
   BEGIN
-    IF l_base IS NULL OR l_app_id IS NULL OR p_ticket_id IS NULL THEN
+    IF l_base IS NULL OR p_ticket_id IS NULL THEN
       RETURN NULL;
     END IF;
-    SELECT t.ticket_no INTO l_no FROM afh_tickets t WHERE t.ticket_id = p_ticket_id;
+    -- the Hub the ticket's host users open (Release 1.0.77), else the installation's Hub
+    SELECT t.ticket_no, a.hub_app_id INTO l_no, l_hub
+      FROM afh_tickets t JOIN afh_applications a ON a.application_id = t.application_id
+     WHERE t.ticket_id = p_ticket_id;
+    l_app_id := COALESCE(TO_CHAR(l_hub), l_app_id);
+    IF l_app_id IS NULL THEN
+      RETURN NULL;
+    END IF;
     -- Page 11 (Open Ticket) accepts the number without a checksum and redirects to page 10
     -- with one. Page 10 itself refuses URL values without a checksum, and a mail built by a
     -- job has no APEX session to compute one.
@@ -269,6 +323,19 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     END IF;
   END fallback_template;
 
+  FUNCTION user_display(p_user_id IN NUMBER) RETURN VARCHAR2 IS
+    l_name VARCHAR2(255 CHAR);
+  BEGIN
+    IF p_user_id IS NULL THEN
+      RETURN 'System';
+    END IF;
+    SELECT COALESCE(u.display_name, u.subject_display) INTO l_name
+      FROM afh_users u WHERE u.user_id = p_user_id;
+    RETURN l_name;
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN RETURN 'System';
+  END user_display;
+
   -- Placeholder values that come from the ticket row (all empty when no ticket).
   PROCEDURE ticket_facts(
     p_ticket_id IN NUMBER,
@@ -280,12 +347,13 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     l_app    afh_applications.display_name%TYPE;
     l_env    afh_environments.env_code%TYPE;
     l_link   VARCHAR2(2000 CHAR);
+    l_asg    NUMBER;
   BEGIN
     IF p_ticket_id IS NOT NULL THEN
       SELECT t.ticket_no, t.title,
              COALESCE(s.label, INITCAP(REPLACE(t.status_code, '_', ' '))),
-             a.display_name, e.env_code
-        INTO l_no, l_title, l_status, l_app, l_env
+             a.display_name, e.env_code, t.assignee_user_id
+        INTO l_no, l_title, l_status, l_app, l_env, l_asg
         FROM afh_tickets t
         JOIN afh_applications a ON a.application_id = t.application_id
         LEFT JOIN afh_environments e ON e.environment_id = t.environment_id
@@ -299,20 +367,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     apex_string.push(p_names, 'APPLICATION'); apex_string.push(p_values, l_app);
     apex_string.push(p_names, 'ENVIRONMENT'); apex_string.push(p_values, l_env);
     apex_string.push(p_names, 'LINK');        apex_string.push(p_values, COALESCE(l_link, c_link_unavailable));
+    apex_string.push(p_names, 'ASSIGNEE');    apex_string.push(p_values, CASE WHEN l_asg IS NULL THEN 'nobody yet' ELSE user_display(l_asg) END);
   END ticket_facts;
-
-  FUNCTION user_display(p_user_id IN NUMBER) RETURN VARCHAR2 IS
-    l_name VARCHAR2(255 CHAR);
-  BEGIN
-    IF p_user_id IS NULL THEN
-      RETURN 'System';
-    END IF;
-    SELECT COALESCE(u.display_name, u.subject_display) INTO l_name
-      FROM afh_users u WHERE u.user_id = p_user_id;
-    RETURN l_name;
-  EXCEPTION
-    WHEN NO_DATA_FOUND THEN RETURN 'System';
-  END user_display;
 
   -- Placeholder values that describe the parties and the message.
   PROCEDURE party_facts(
@@ -471,6 +527,26 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
      WHERE n.notification_id = p_notification_id
        AND n.state_code = 'QUEUED';
   END mark_skipped_disabled;
+
+  FUNCTION skip_stale RETURN PLS_INTEGER IS
+    l_hours NUMBER := afh_security_pkg.config_number('MAIL_STALE_HOURS', 24);
+  BEGIN
+    IF NVL(l_hours, 0) <= 0 THEN
+      RETURN 0;
+    END IF;
+    UPDATE afh_notifications n
+       SET n.state_code = 'SKIPPED', n.skip_reason = c_skip_stale, n.last_attempt_at = SYSTIMESTAMP
+     WHERE n.channel_code = c_channel_email
+       AND n.state_code = 'QUEUED'
+       AND n.last_attempt_at IS NULL
+       AND n.creation_date < SYSTIMESTAMP - NUMTODSINTERVAL(l_hours, 'HOUR');
+    RETURN SQL%ROWCOUNT;
+  END skip_stale;
+
+  FUNCTION retry_wait_seconds(p_attempts IN NUMBER) RETURN NUMBER IS
+  BEGIN
+    RETURN CASE WHEN NVL(p_attempts, 0) <= 0 THEN 0 ELSE 15 * POWER(4, LEAST(p_attempts, 6) - 1) END;
+  END retry_wait_seconds;
 
   -- ------------------------------------------------------------------ immediate sending
   FUNCTION send_already_requested RETURN BOOLEAN IS

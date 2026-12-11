@@ -27,5 +27,18 @@ BEGIN
   END IF;
 END;
 /
+-- Added in Release 1.0.77: the Hub application the users of this host open, for links in mail.
+-- NULL uses config FEEDBACK_APP_ID. A host in another workspace reaches a copy of the Hub there.
+DECLARE
+  l_cnt PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_tab_columns
+   WHERE table_name = 'AFH_APPLICATIONS' AND column_name = 'HUB_APP_ID';
+  IF l_cnt = 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE afh_applications ADD (hub_app_id NUMBER)';
+  END IF;
+END;
+/
 COMMENT ON TABLE afh_applications IS 'Registered host applications';
 COMMENT ON COLUMN afh_applications.shared_secret IS 'HMAC key for SIGNED_ENVELOPE mode; exposed by no view';
+COMMENT ON COLUMN afh_applications.hub_app_id IS 'APEX application ID of the Hub its users open (mail links); NULL = config FEEDBACK_APP_ID';

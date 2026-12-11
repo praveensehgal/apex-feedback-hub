@@ -62,6 +62,7 @@ wwv_flow_imp_page.create_page_plug(
 '  <dt>#LINK#</dt><dd>Absolute link to the ticket through page 11 Open Ticket (config BASE_URL and FEEDBACK_APP_ID)</dd>',
 '  <dt>#RECIPIENT#</dt><dd>Display name of the person receiving the message</dd>',
 '  <dt>#PRODUCT_NAME#</dt><dd>Product name from installation configuration</dd>',
+'  <dt>#ASSIGNEE#</dt><dd>Display name of the ticket''s assignee, or "nobody yet"</dd>',
 '  <dt>#ITEMS#</dt><dd>DIGEST channel only: the list of tickets collected for the digest</dd>',
 '</dl>',
 '<p class="afh-muted">Unknown placeholders are left as typed. HTML is not interpreted in the IN_APP channel.</p>'))
@@ -90,6 +91,24 @@ wwv_flow_imp_page.create_page_plug(
 ,p_plug_template=>4501440665235496320
 ,p_plug_display_sequence=>40
 ,p_plug_display_point=>'REGION_POSITION_03'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'expand_shortcuts', 'N',
+  'output_as', 'HTML',
+  'show_line_breaks', 'N')).to_clob
+);
+wwv_flow_imp_page.create_page_plug(
+ p_id=>wwv_flow_imp.id(71300000000002250)
+,p_plug_name=>'Who gets this e-mail'
+,p_region_name=>'afh-template-recipients'
+,p_region_template_options=>'#DEFAULT#'
+,p_plug_template=>4072358936313175081
+,p_plug_display_sequence=>15
+,p_plug_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'<p class="afh-muted">A person named by a role gets this mail unless they muted the ticket, turned this event off,',
+' or chose In-app only. Followers get it only when their preferences say so. The template must be Active.</p>'))
+,p_plug_display_condition_type=>'EXPRESSION'
+,p_plug_display_when_condition=>':P650_CHANNEL_CODE = ''EMAIL'' AND NVL(:P650_EVENT_CODE, ''X'') <> ''DIGEST'''
+,p_plug_display_when_cond2=>'PLSQL'
 ,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
   'expand_shortcuts', 'N',
   'output_as', 'HTML',
@@ -325,6 +344,114 @@ wwv_flow_imp_page.create_page_item(
   'resizable', 'Y',
   'trim_spaces', 'BOTH')).to_clob
 );
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71300000000002260)
+,p_name=>'P650_TO_REPORTER'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>10
+,p_item_plug_id=>wwv_flow_imp.id(71300000000002250)
+,p_prompt=>'The person who submitted the ticket'
+,p_display_as=>'NATIVE_YES_NO'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'off_label', 'No',
+  'off_value', 'N',
+  'on_label', 'Yes',
+  'on_value', 'Y',
+  'use_defaults', 'N')).to_clob
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71300000000002270)
+,p_name=>'P650_TO_ASSIGNEE'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>20
+,p_item_plug_id=>wwv_flow_imp.id(71300000000002250)
+,p_prompt=>'The assignee'
+,p_display_as=>'NATIVE_YES_NO'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'off_label', 'No',
+  'off_value', 'N',
+  'on_label', 'Yes',
+  'on_value', 'Y',
+  'use_defaults', 'N')).to_clob
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71300000000002280)
+,p_name=>'P650_TO_OWNER'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>30
+,p_item_plug_id=>wwv_flow_imp.id(71300000000002250)
+,p_prompt=>'The owner'
+,p_display_as=>'NATIVE_YES_NO'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'off_label', 'No',
+  'off_value', 'N',
+  'on_label', 'Yes',
+  'on_value', 'Y',
+  'use_defaults', 'N')).to_clob
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71300000000002290)
+,p_name=>'P650_TO_TARGET'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>40
+,p_item_plug_id=>wwv_flow_imp.id(71300000000002250)
+,p_prompt=>'The person the event is about (assigned, mentioned, asked)'
+,p_display_as=>'NATIVE_YES_NO'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'off_label', 'No',
+  'off_value', 'N',
+  'on_label', 'Yes',
+  'on_value', 'Y',
+  'use_defaults', 'N')).to_clob
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71300000000002300)
+,p_name=>'P650_TO_FOLLOWERS'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>50
+,p_item_plug_id=>wwv_flow_imp.id(71300000000002250)
+,p_prompt=>'Followers (their preferences decide)'
+,p_display_as=>'NATIVE_YES_NO'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'off_label', 'No',
+  'off_value', 'N',
+  'on_label', 'Yes',
+  'on_value', 'Y',
+  'use_defaults', 'N')).to_clob
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71300000000002310)
+,p_name=>'P650_TO_ACTOR'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>60
+,p_item_plug_id=>wwv_flow_imp.id(71300000000002250)
+,p_prompt=>'Also when that person made the change'
+,p_display_as=>'NATIVE_YES_NO'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'off_label', 'No',
+  'off_value', 'N',
+  'on_label', 'Yes',
+  'on_value', 'Y',
+  'use_defaults', 'N')).to_clob
+);
 wwv_flow_imp_page.create_page_validation(
  p_id=>wwv_flow_imp.id(71300000000002210)
 ,p_validation_name=>'Preview needs a ticket'
@@ -367,7 +494,13 @@ wwv_flow_imp_page.create_page_process(
 '    p_subject_template => :P650_SUBJECT_TEMPLATE,',
 '    p_body_template    => :P650_BODY_TEMPLATE,',
 '    p_is_active        => NVL(:P650_IS_ACTIVE, ''N''),',
-'    p_description      => :P650_DESCRIPTION);',
+'    p_description      => :P650_DESCRIPTION,',
+'    p_to_reporter      => :P650_TO_REPORTER,',
+'    p_to_assignee      => :P650_TO_ASSIGNEE,',
+'    p_to_owner         => :P650_TO_OWNER,',
+'    p_to_target        => :P650_TO_TARGET,',
+'    p_to_followers     => :P650_TO_FOLLOWERS,',
+'    p_to_actor         => :P650_TO_ACTOR);',
 'END;'))
 ,p_process_clob_language=>'PLSQL'
 ,p_error_display_location=>'INLINE_IN_NOTIFICATION'
@@ -427,12 +560,14 @@ wwv_flow_imp_page.create_page_process(
 '         subject_template,',
 '         DBMS_LOB.SUBSTR(body_template, 32000, 1),',
 '         is_active,',
-'         description',
+'         description,',
+'         to_reporter, to_assignee, to_owner, to_target, to_followers, to_actor',
 '    INTO :P650_TEMPLATE_ID,',
 '         :P650_SUBJECT_TEMPLATE,',
 '         :P650_BODY_TEMPLATE,',
 '         :P650_IS_ACTIVE,',
-'         :P650_DESCRIPTION',
+'         :P650_DESCRIPTION,',
+'         :P650_TO_REPORTER, :P650_TO_ASSIGNEE, :P650_TO_OWNER, :P650_TO_TARGET, :P650_TO_FOLLOWERS, :P650_TO_ACTOR',
 '    FROM afh_v_templates',
 '   WHERE event_code   = :P650_EVENT_CODE',
 '     AND channel_code = :P650_CHANNEL_CODE;',

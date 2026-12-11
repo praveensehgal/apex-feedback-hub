@@ -24,4 +24,62 @@ BEGIN
   END IF;
 END;
 /
+-- Added in Release 1.0.77: who gets the mail of an EMAIL row (design 2026-12-11). The column
+-- defaults keep the earlier behavior (the event's target plus followers); the starting settings
+-- below are applied once, in the block that adds the columns, so a re-run never overwrites an
+-- administrator's choice. The audit trigger is off for that one UPDATE so a row's
+-- last_updated_by (which tells the seed whether an administrator edited it) does not change.
+-- 40_templates.sql applies the same settings to rows it inserts on a fresh install.
+DECLARE
+  l_cnt PLS_INTEGER;
+  l_trg PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_tab_columns
+   WHERE table_name = 'AFH_NOTIFICATION_TEMPLATES' AND column_name = 'TO_REPORTER';
+  IF l_cnt > 0 THEN
+    RETURN;
+  END IF;
+  EXECUTE IMMEDIATE q'[ALTER TABLE afh_notification_templates ADD (
+    to_reporter  VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+    to_assignee  VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+    to_owner     VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+    to_target    VARCHAR2(1 CHAR) DEFAULT 'Y' NOT NULL,
+    to_followers VARCHAR2(1 CHAR) DEFAULT 'Y' NOT NULL,
+    to_actor     VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL)]';
+  SELECT COUNT(*) INTO l_cnt FROM afh_notification_templates WHERE channel_code = 'EMAIL';
+  IF l_cnt = 0 THEN
+    RETURN;
+  END IF;
+  SELECT COUNT(*) INTO l_trg FROM user_triggers WHERE trigger_name = 'AFH_NOTIFICATION_TEMPLATES_AUD_TRG';
+  IF l_trg > 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER afh_notification_templates_aud_trg DISABLE';
+  END IF;
+  BEGIN
+    EXECUTE IMMEDIATE q'[
+      UPDATE afh_notification_templates
+         SET to_reporter  = CASE WHEN event_code IN ('NEW_TICKET','ASSIGNMENT','RESOLUTION','CLOSURE') THEN 'Y' ELSE 'N' END,
+             to_target    = CASE WHEN event_code = 'NEW_TICKET' THEN 'N' ELSE 'Y' END,
+             to_followers = CASE WHEN event_code IN ('NEW_TICKET','ASSIGNMENT','INFO_REQUEST','TEST_REQUEST','MENTION') THEN 'N' ELSE 'Y' END,
+             to_actor     = CASE WHEN event_code IN ('NEW_TICKET','ASSIGNMENT','RESOLUTION','CLOSURE') THEN 'Y' ELSE 'N' END
+       WHERE channel_code = 'EMAIL']';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF l_trg > 0 THEN
+        EXECUTE IMMEDIATE 'ALTER TRIGGER afh_notification_templates_aud_trg ENABLE';
+      END IF;
+      RAISE;
+  END;
+  COMMIT;
+  IF l_trg > 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER afh_notification_templates_aud_trg ENABLE';
+  END IF;
+END;
+/
 COMMENT ON TABLE afh_notification_templates IS 'Subject and body templates per event and channel';
+COMMENT ON COLUMN afh_notification_templates.to_reporter  IS 'EMAIL rows: mail the person who submitted the ticket';
+COMMENT ON COLUMN afh_notification_templates.to_assignee  IS 'EMAIL rows: mail the assignee of the ticket';
+COMMENT ON COLUMN afh_notification_templates.to_owner     IS 'EMAIL rows: mail the owner of the ticket';
+COMMENT ON COLUMN afh_notification_templates.to_target    IS 'EMAIL rows: mail the person the event is addressed to';
+COMMENT ON COLUMN afh_notification_templates.to_followers IS 'EMAIL rows: mail followers (their preset decides; never for personal events)';
+COMMENT ON COLUMN afh_notification_templates.to_actor     IS 'EMAIL rows: the person who acted is still mailed when a role above names them';
+
