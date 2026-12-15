@@ -120,6 +120,18 @@ only) and whether it is shown at all. Administration and its pages cannot be cha
 entry changed on this page keeps its values across upgrades. Hiding an entry hides only the link;
 use `OWN_TICKETS_ONLY` to limit which tickets a user can open.
 
+## Simpler Hub (features on or off)
+
+Each setting switches one feature off for everyone, administrators included: the screens hide
+it and the server refuses it (`AFH-AUTH-002`). Upgrades keep a value you changed. FAQ: *Can the
+Hub be made simpler for end users?*
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `FOLLOW_ENABLED` | YN | `Y` | `N`: no Follow or Unfollow, no Following list or follower counts. People still follow their own tickets automatically (reporter, assignee, commenter, @mention, tester, merged duplicate's reporter) |
+| `NOTIFY_PREFS_ENABLED` | YN | `Y` | `N`: no Mute or Unmute and no Notification Preferences (page 51). Everyone gets the install default `DEFAULT_NOTIFY_PRESET`; stored mutes and preferences are ignored and come back when set to `Y` |
+| `AFFECTED_ENABLED` | YN | `Y` | `N`: no "This affects me too" and no affected-users count. Submit Feedback still lists similar tickets, for information |
+
 ## Scheduler jobs
 
 Not configuration rows, but set per installation. All are created **disabled** by the installer.

@@ -120,9 +120,13 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     RETURN l_cnt > 0;
   END is_following;
 
+  -- With NOTIFY_PREFS_ENABLED = N a stored mute is ignored (kept for when it is switched on).
   FUNCTION is_muted(p_ticket_id IN NUMBER, p_user_id IN NUMBER DEFAULT NULL) RETURN BOOLEAN IS
     l_cnt PLS_INTEGER;
   BEGIN
+    IF afh_security_pkg.notify_prefs_enabled_yn = 'N' THEN
+      RETURN FALSE;
+    END IF;
     SELECT COUNT(*) INTO l_cnt
       FROM afh_followers f
      WHERE f.ticket_id = p_ticket_id
@@ -138,6 +142,9 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     l_user NUMBER := p_user_id;
     l_app  NUMBER := ticket_app(p_ticket_id);
   BEGIN
+    IF p_source_code = c_src_manual THEN
+      afh_security_pkg.assert_feature('FOLLOW_ENABLED');                -- automatic follows always work
+    END IF;
     IF l_user IS NULL THEN
       l_user := current_user;
     END IF;
@@ -178,6 +185,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     l_user NUMBER := current_user;
     l_open PLS_INTEGER;
   BEGIN
+    afh_security_pkg.assert_feature('FOLLOW_ENABLED');
     IF is_assignee(p_ticket_id, l_user) THEN
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
         'You are assigned to this ticket, so you always follow it.');
@@ -206,6 +214,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   PROCEDURE set_mute(p_ticket_id IN NUMBER, p_is_muted IN VARCHAR2) IS
     l_user NUMBER := current_user;
   BEGIN
+    afh_security_pkg.assert_feature('NOTIFY_PREFS_ENABLED');
     assert_yn(p_is_muted, 'Mute flag');
     IF p_is_muted = 'Y' AND is_assignee(p_ticket_id, l_user) THEN
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
@@ -248,6 +257,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   PROCEDURE set_preset(p_preset_code IN VARCHAR2, p_application_id IN NUMBER DEFAULT NULL) IS
     l_user NUMBER := current_user;
   BEGIN
+    afh_security_pkg.assert_feature('NOTIFY_PREFS_ENABLED');
     assert_preset(p_preset_code);
     assert_application(p_application_id);
     UPDATE afh_notification_prefs p
@@ -266,6 +276,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   PROCEDURE clear_preset(p_application_id IN NUMBER) IS
     l_user NUMBER := current_user;
   BEGIN
+    afh_security_pkg.assert_feature('NOTIFY_PREFS_ENABLED');
     IF p_application_id IS NULL THEN
       afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001, 'An application is required.');
     END IF;
@@ -285,6 +296,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     p_application_id IN NUMBER DEFAULT NULL) IS
     l_user NUMBER := current_user;
   BEGIN
+    afh_security_pkg.assert_feature('NOTIFY_PREFS_ENABLED');
     assert_event(p_event_code);
     assert_yn(p_email_enabled, 'E-mail flag');
     assert_yn(p_in_app_enabled, 'In-app flag');
@@ -305,6 +317,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   PROCEDURE clear_event_override(p_event_code IN VARCHAR2, p_application_id IN NUMBER DEFAULT NULL) IS
     l_user NUMBER := current_user;
   BEGIN
+    afh_security_pkg.assert_feature('NOTIFY_PREFS_ENABLED');
     assert_event(p_event_code);
     DELETE FROM afh_notification_prefs p
      WHERE p.user_id = l_user
@@ -318,10 +331,14 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   END clear_event_override;
 
   -- Per-app preset -> global preset -> config DEFAULT_NOTIFY_PRESET -> IMMEDIATE.
+  -- With NOTIFY_PREFS_ENABLED = N everyone is on the install default.
   FUNCTION effective_preset(p_application_id IN NUMBER DEFAULT NULL, p_user_id IN NUMBER DEFAULT NULL) RETURN VARCHAR2 IS
     l_user   NUMBER := COALESCE(p_user_id, afh_security_pkg.current_user_id);
     l_preset afh_notification_prefs.preset_code%TYPE;
   BEGIN
+    IF afh_security_pkg.notify_prefs_enabled_yn = 'N' THEN
+      RETURN COALESCE(afh_security_pkg.config_value('DEFAULT_NOTIFY_PRESET'), c_default_preset);
+    END IF;
     SELECT MAX(p.preset_code) KEEP (DENSE_RANK FIRST ORDER BY CASE WHEN p.application_id IS NULL THEN 2 ELSE 1 END)
       INTO l_preset
       FROM afh_notification_prefs p

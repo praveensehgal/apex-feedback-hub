@@ -64,6 +64,11 @@ CREATE OR REPLACE PACKAGE afh_submit_pkg AUTHID DEFINER AS
   -- Idempotent on cid. Writes {"ok":true,"ticket_no":...,"ticket_url":...}. Commits.
   PROCEDURE submit(p_cid IN VARCHAR2, p_remove_screenshot IN VARCHAR2);
 
+  -- The "I am affected too" pick on Submit Feedback (P20_AFFECTED_TICKET, a ticket number):
+  -- marks the current user affected; NULL or an unknown number does nothing. Public for tests
+  -- (submit commits, so the tests call this step directly).
+  PROCEDURE apply_affected_pick(p_ticket_no IN VARCHAR2);
+
   -- Merge the adapter's browser items with a server snapshot into the store_context
   -- shape [{"name","type","browserValue","serverValue","serverResult"}]. Public for tests.
   FUNCTION merge_items(p_browser_items IN CLOB, p_server_items IN CLOB) RETURN CLOB;

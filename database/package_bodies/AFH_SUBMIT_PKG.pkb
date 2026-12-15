@@ -493,6 +493,18 @@ CREATE OR REPLACE PACKAGE BODY afh_submit_pkg AS
     apex_json.close_object;
   END write_success;
 
+  PROCEDURE apply_affected_pick(p_ticket_no IN VARCHAR2) IS
+    l_ticket_id NUMBER;
+  BEGIN
+    IF p_ticket_no IS NULL OR afh_security_pkg.affected_enabled_yn = 'N' THEN
+      RETURN;                                    -- switched off: a stale pick is ignored, never an error
+    END IF;
+    l_ticket_id := afh_ticket_pkg.get_ticket_id(p_ticket_no);
+    IF l_ticket_id IS NOT NULL THEN
+      afh_ticket_pkg.mark_affected(l_ticket_id);
+    END IF;
+  END apply_affected_pick;
+
   PROCEDURE submit(p_cid IN VARCHAR2, p_remove_screenshot IN VARCHAR2) IS
     l_cid       VARCHAR2(32) := safe_cid(p_cid);
     l_l         afh_launch_pkg.t_launch;
@@ -516,9 +528,7 @@ CREATE OR REPLACE PACKAGE BODY afh_submit_pkg AS
       p_context_result_code => l_ctx_rc, p_correlation_id => l_cid);
     store_capture(l_ticket_id, l_cid, l_l, p_remove_screenshot);
     store_files(l_ticket_id, l_cid);
-    IF v('P20_AFFECTED_TICKET') IS NOT NULL AND afh_ticket_pkg.get_ticket_id(v('P20_AFFECTED_TICKET')) IS NOT NULL THEN
-      afh_ticket_pkg.mark_affected(afh_ticket_pkg.get_ticket_id(v('P20_AFFECTED_TICKET')));
-    END IF;
+    apply_affected_pick(v('P20_AFFECTED_TICKET'));
     afh_launch_pkg.consume(l_cid, l_ticket_id);
     COMMIT;                                                          -- the page callback owns the transaction
     cleanup(l_cid);

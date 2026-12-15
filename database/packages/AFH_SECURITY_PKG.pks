@@ -138,6 +138,13 @@ CREATE OR REPLACE PACKAGE afh_security_pkg AUTHID DEFINER AS
   FUNCTION config_value(p_key IN VARCHAR2) RETURN VARCHAR2;         -- NULL when missing
   FUNCTION config_number(p_key IN VARCHAR2, p_default IN NUMBER DEFAULT NULL) RETURN NUMBER;
   FUNCTION config_yn(p_key IN VARCHAR2, p_default IN VARCHAR2 DEFAULT 'N') RETURN VARCHAR2;
+  -- Slim Hub settings: 'Y' or 'N', never NULL; a missing or unreadable value reads as 'Y'.
+  -- Pages call these in conditions; packages call assert_feature before a user action.
+  FUNCTION follow_enabled_yn       RETURN VARCHAR2;   -- FOLLOW_ENABLED
+  FUNCTION notify_prefs_enabled_yn RETURN VARCHAR2;   -- NOTIFY_PREFS_ENABLED
+  FUNCTION affected_enabled_yn     RETURN VARCHAR2;   -- AFFECTED_ENABLED
+  -- Raises AFH-AUTH-002 "This feature is switched off in this Hub." when p_key reads 'N'.
+  PROCEDURE assert_feature(p_key IN VARCHAR2);
   -- Admin only; audits CONFIG_CHANGED with before/after (secret keys redacted).
   PROCEDURE set_config(p_key IN VARCHAR2, p_value IN VARCHAR2);
   PROCEDURE set_nav_entry(p_entry_code IN VARCHAR2, p_audience_code IN VARCHAR2, p_is_active IN VARCHAR2);  -- admin; see afh_security_int_pkg

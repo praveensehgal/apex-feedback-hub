@@ -580,8 +580,8 @@ wwv_flow_imp_page.create_report_region(
 'UNION ALL SELECT ''Queue owner'', NVL(owner_name, ''-''), 6 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID',
 'UNION ALL SELECT ''Target release'', NVL(release_label, ''-''), 7 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID',
 'UNION ALL SELECT ''Due'', NVL(TO_CHAR(due_date, ''DD Mon YYYY''), ''-''), 8 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID',
-'UNION ALL SELECT ''Followers'', TO_CHAR(follower_count), 9 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID',
-'UNION ALL SELECT ''Affected users'', TO_CHAR(affected_count), 10 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID',
+'UNION ALL SELECT ''Followers'', TO_CHAR(follower_count), 9 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID AND afh_security_pkg.follow_enabled_yn = ''Y''',
+'UNION ALL SELECT ''Affected users'', TO_CHAR(affected_count), 10 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID AND afh_security_pkg.affected_enabled_yn = ''Y''',
 'UNION ALL SELECT ''Last activity'', TO_CHAR(last_activity_at, ''DD Mon YYYY HH24:MI''), 11 FROM afh_v_ticket_detail WHERE ticket_id = :P10_TICKET_ID',
 ') ORDER BY seq'))
 ,p_ajax_enabled=>'Y'
@@ -630,6 +630,9 @@ wwv_flow_imp_page.create_page_plug(
 ,p_plug_template=>4072358936313175081
 ,p_plug_display_sequence=>10
 ,p_plug_display_point=>'REGION_POSITION_03'
+,p_plug_display_condition_type=>'EXPRESSION'
+,p_plug_display_when_condition=>'afh_security_pkg.follow_enabled_yn = ''Y'' OR afh_security_pkg.notify_prefs_enabled_yn = ''Y'' OR afh_security_pkg.affected_enabled_yn = ''Y'''
+,p_plug_display_when_cond2=>'PLSQL'
 ,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
   'expand_shortcuts', 'N',
   'output_as', 'HTML',
@@ -1169,7 +1172,7 @@ wwv_flow_imp_page.create_page_plug(
 ,p_plug_display_point=>'REGION_POSITION_03'
 ,p_plug_source=>'<p class="afh-assigned-note"><span class="fa fa-bell" aria-hidden="true"></span> This ticket is assigned to you, so you always follow it and its notifications cannot be muted.</p>'
 ,p_plug_display_condition_type=>'EXPRESSION'
-,p_plug_display_when_condition=>'afh_ticket_pkg.is_assignee(:P10_TICKET_ID)'
+,p_plug_display_when_condition=>'afh_security_pkg.follow_enabled_yn = ''Y'' AND afh_ticket_pkg.is_assignee(:P10_TICKET_ID)'
 ,p_plug_display_when_cond2=>'PLSQL'
 ,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
   'expand_shortcuts', 'N',
@@ -1390,7 +1393,7 @@ wwv_flow_imp_page.create_page_button(
 ,p_button_template_options=>'#DEFAULT#:t-Button--large:t-Button--iconLeft'
 ,p_button_template_id=>2082829544945815391
 ,p_button_image_alt=>'Follow'
-,p_button_condition=>'RETURN NOT afh_notification_pkg.is_following(:P10_TICKET_ID);'
+,p_button_condition=>'RETURN afh_security_pkg.follow_enabled_yn = ''Y'' AND NOT afh_notification_pkg.is_following(:P10_TICKET_ID);'
 ,p_button_condition2=>'PLSQL'
 ,p_button_condition_type=>'FUNCTION_BODY'
 ,p_icon_css_classes=>'fa-bell'
@@ -1419,7 +1422,7 @@ wwv_flow_imp_page.create_page_button(
 ,p_button_template_options=>'#DEFAULT#:t-Button--large:t-Button--iconLeft'
 ,p_button_template_id=>2082829544945815391
 ,p_button_image_alt=>'Unfollow'
-,p_button_condition=>'RETURN afh_notification_pkg.is_following(:P10_TICKET_ID) AND NOT afh_ticket_pkg.is_assignee(:P10_TICKET_ID);'
+,p_button_condition=>'RETURN afh_security_pkg.follow_enabled_yn = ''Y'' AND afh_notification_pkg.is_following(:P10_TICKET_ID) AND NOT afh_ticket_pkg.is_assignee(:P10_TICKET_ID);'
 ,p_button_condition2=>'PLSQL'
 ,p_button_condition_type=>'FUNCTION_BODY'
 ,p_icon_css_classes=>'fa-bell-slash'
@@ -1434,7 +1437,7 @@ wwv_flow_imp_page.create_page_button(
 ,p_button_template_options=>'#DEFAULT#:t-Button--large:t-Button--iconLeft'
 ,p_button_template_id=>2082829544945815391
 ,p_button_image_alt=>'Mute'
-,p_button_condition=>'RETURN afh_notification_pkg.is_following(:P10_TICKET_ID) AND NOT afh_notification_pkg.is_muted(:P10_TICKET_ID) AND NOT afh_ticket_pkg.is_assignee(:P10_TICKET_ID);'
+,p_button_condition=>'RETURN afh_security_pkg.notify_prefs_enabled_yn = ''Y'' AND afh_notification_pkg.is_following(:P10_TICKET_ID) AND NOT afh_notification_pkg.is_muted(:P10_TICKET_ID) AND NOT afh_ticket_pkg.is_assignee(:P10_TICKET_ID);'
 ,p_button_condition2=>'PLSQL'
 ,p_button_condition_type=>'FUNCTION_BODY'
 ,p_icon_css_classes=>'fa-volume-off'
@@ -1463,7 +1466,7 @@ wwv_flow_imp_page.create_page_button(
 ,p_button_template_options=>'#DEFAULT#:t-Button--large:t-Button--iconLeft'
 ,p_button_template_id=>2082829544945815391
 ,p_button_image_alt=>'Unmute'
-,p_button_condition=>'RETURN afh_notification_pkg.is_muted(:P10_TICKET_ID) AND NOT afh_ticket_pkg.is_assignee(:P10_TICKET_ID);'
+,p_button_condition=>'RETURN afh_security_pkg.notify_prefs_enabled_yn = ''Y'' AND afh_notification_pkg.is_muted(:P10_TICKET_ID) AND NOT afh_ticket_pkg.is_assignee(:P10_TICKET_ID);'
 ,p_button_condition2=>'PLSQL'
 ,p_button_condition_type=>'FUNCTION_BODY'
 ,p_icon_css_classes=>'fa-volume-up'
@@ -1478,7 +1481,7 @@ wwv_flow_imp_page.create_page_button(
 ,p_button_template_options=>'#DEFAULT#:t-Button--large:t-Button--iconLeft'
 ,p_button_template_id=>2082829544945815391
 ,p_button_image_alt=>'This affects me too'
-,p_button_condition=>'RETURN NOT afh_security_pkg.meets_min_role(''DEVELOPER'', afh_ticket_pkg.application_id_of(:P10_TICKET_ID)) AND NOT afh_ticket_pkg.is_affected(:P10_TICKET_ID);'
+,p_button_condition=>'RETURN afh_security_pkg.affected_enabled_yn = ''Y'' AND NOT afh_security_pkg.meets_min_role(''DEVELOPER'', afh_ticket_pkg.application_id_of(:P10_TICKET_ID)) AND NOT afh_ticket_pkg.is_affected(:P10_TICKET_ID);'
 ,p_button_condition2=>'PLSQL'
 ,p_button_condition_type=>'FUNCTION_BODY'
 ,p_icon_css_classes=>'fa-user-plus'
@@ -1506,7 +1509,7 @@ wwv_flow_imp_page.create_page_button(
 ,p_button_template_options=>'#DEFAULT#:t-Button--large:t-Button--iconLeft'
 ,p_button_template_id=>2082829544945815391
 ,p_button_image_alt=>'Remove me from affected'
-,p_button_condition=>'RETURN NOT afh_security_pkg.meets_min_role(''DEVELOPER'', afh_ticket_pkg.application_id_of(:P10_TICKET_ID)) AND afh_ticket_pkg.is_affected(:P10_TICKET_ID);'
+,p_button_condition=>'RETURN afh_security_pkg.affected_enabled_yn = ''Y'' AND NOT afh_security_pkg.meets_min_role(''DEVELOPER'', afh_ticket_pkg.application_id_of(:P10_TICKET_ID)) AND afh_ticket_pkg.is_affected(:P10_TICKET_ID);'
 ,p_button_condition2=>'PLSQL'
 ,p_button_condition_type=>'FUNCTION_BODY'
 ,p_icon_css_classes=>'fa-user-times'

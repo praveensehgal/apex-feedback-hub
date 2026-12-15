@@ -360,7 +360,8 @@ wwv_flow_imp_page.create_card(
 ,p_body_adv_formatting=>false
 ,p_body_column_name=>'DESCRIPTION_EXCERPT'
 ,p_second_body_adv_formatting=>true
-,p_second_body_html_expr=>unistr('<span class="afh-pill afh-pill--neutral">&TYPE_LABEL.</span> <span class="afh-pill afh-pill--dot">&PRIORITY_LABEL.</span> <span class="afh-meta">&REPORTER_DISPLAY_NAME. \00B7 &ASSIGNEE_DISPLAY_NAME. \00B7 &LAST_ACTIVITY_AT.</span>')
+,p_second_body_html_expr=>unistr('<span class="afh-pill afh-pill--neutral">&TYPE_LABEL.</span> <span class="afh-pill afh-pill--dot">&PRIORITY_LABEL.</span> <span class="afh-meta">&REPORTER_DISPLAY_NAME. \00B7 &ASSIGNEE_DISPLAY_NAME. \00B7 Created &SUBMITTED_AT. \00B7 Updated &LAST_ACTIVITY_AT.</')
+||'span>'
 ,p_icon_source_type=>'STATIC_CLASS'
 ,p_icon_css_classes=>'fa-comment-o'
 ,p_icon_position=>'START'

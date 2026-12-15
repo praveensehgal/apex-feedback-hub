@@ -1,5 +1,5 @@
 <div class="afh-faq-intro"><p>For the DBAs, APEX developers and administrators who install, run and support the Feedback Hub. It assumes you know Oracle APEX and have not seen this product before. It describes product version <strong>0.1.1</strong>, application <strong>Release 1.0.62</strong>. The step-by-step procedures are in <code>INSTALL.md</code>, every setting is in <code>CONFIGURATION.md</code>, and upgrades are in <code>UPGRADE-AND-ROLLBACK.md</code>. This FAQ explains how the parts fit together and answers the questions those documents don't.</p>
-<p>Page numbers below are pages of the Hub application. <em>Admin</em> means a user who holds the <code>AFH_ADMIN</code> role. The same text is in the Hub itself, under <strong>Administration &gt; FAQ for IT</strong> (page 68), for application owners and admins.</p><p class="afh-faq-total">93 questions in 10 sections</p></div>
+<p>Page numbers below are pages of the Hub application. <em>Admin</em> means a user who holds the <code>AFH_ADMIN</code> role. The same text is in the Hub itself, under <strong>Administration &gt; FAQ for IT</strong> (page 68), for application owners and admins.</p><p class="afh-faq-total">94 questions in 10 sections</p></div>
 <nav class="afh-faq-toc" aria-label="FAQ sections"><a href="#faq-s1"><span class="afh-faq-num">01</span>The product in brief</a><a href="#faq-s2"><span class="afh-faq-num">02</span>Installation, upgrades and versions</a><a href="#faq-s3"><span class="afh-faq-num">03</span>Identity, sign-in and security</a><a href="#faq-s4"><span class="afh-faq-num">04</span>Roles and user administration</a><a href="#faq-s5"><span class="afh-faq-num">05</span>Connecting a host application</a><a href="#faq-s6"><span class="afh-faq-num">06</span>Tickets and workflow</a><a href="#faq-s7"><span class="afh-faq-num">07</span>Notifications and e-mail</a><a href="#faq-s8"><span class="afh-faq-num">08</span>Data, retention and storage</a><a href="#faq-s9"><span class="afh-faq-num">09</span>Operations and troubleshooting</a><a href="#faq-s10"><span class="afh-faq-num">10</span>Branding and customization</a></nav>
 <section class="afh-faq-sec" id="faq-s1"><h2><span class="afh-faq-num">01</span>The product in brief<span class="afh-faq-count">8</span></h2><details class="afh-faq-qa" id="faq-what-is-the-feedback-hub"><summary>What is the Feedback Hub?</summary><div class="afh-faq-a"><p>An Oracle APEX application for collecting feedback and managing tickets. Users press <strong>Feedback</strong> on any page of an integrated APEX application (the <em>host application</em>). The Hub opens in an overlay on top of that page, captures what the user was looking at, and files a ticket. Developers then triage, discuss, fix, test and close the ticket in the Hub. Every step is recorded.</p></div></details><details class="afh-faq-qa" id="faq-what-does-it-capture-that-a-generic-bug-tracker-can-t"><summary>What does it capture that a generic bug tracker can't?</summary><div class="afh-faq-a"><p>It runs inside APEX, so the ticket records:</p>
 <ul>
@@ -687,7 +687,7 @@
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="kw">SELECT</span> safe_detail, <span class="fu">COUNT</span>(<span class="op">*</span>) <span class="kw">FROM</span> afh_integration_events</span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a> <span class="kw">WHERE</span> result_code <span class="op">=</span> <span class="st">&#39;FAILED&#39;</span> <span class="kw">AND</span> event_at <span class="op">&gt;</span> <span class="fu">SYSTIMESTAMP</span> <span class="op">-</span> <span class="dt">INTERVAL</span> <span class="st">&#39;7&#39;</span> <span class="dt">DAY</span></span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a> <span class="kw">GROUP</span> <span class="kw">BY</span> safe_detail;</span></code></pre></div></div></details></section>
-<section class="afh-faq-sec" id="faq-s10"><h2><span class="afh-faq-num">10</span>Branding and customization<span class="afh-faq-count">4</span></h2><details class="afh-faq-qa" id="faq-can-we-put-our-name-and-colors-on-it"><summary>Can we put our name and colors on it?</summary><div class="afh-faq-a"><p>Yes, without touching the theme. <code>PRODUCT_NAME</code>, <code>BRAND_LOGO_URL</code>, <code>BRAND_PRIMARY_COLOR</code> and <code>BRAND_ACCENT_COLOR</code> on page 60 drive the header, page titles, colors and mail subjects.</p></div></details><details class="afh-faq-qa" id="faq-what-else-can-admins-change-without-a-developer"><summary>What else can admins change without a developer?</summary><div class="afh-faq-a"><table>
+<section class="afh-faq-sec" id="faq-s10"><h2><span class="afh-faq-num">10</span>Branding and customization<span class="afh-faq-count">5</span></h2><details class="afh-faq-qa" id="faq-can-we-put-our-name-and-colors-on-it"><summary>Can we put our name and colors on it?</summary><div class="afh-faq-a"><p>Yes, without touching the theme. <code>PRODUCT_NAME</code>, <code>BRAND_LOGO_URL</code>, <code>BRAND_PRIMARY_COLOR</code> and <code>BRAND_ACCENT_COLOR</code> on page 60 drive the header, page titles, colors and mail subjects.</p></div></details><details class="afh-faq-qa" id="faq-what-else-can-admins-change-without-a-developer"><summary>What else can admins change without a developer?</summary><div class="afh-faq-a"><table>
 <thead>
 <tr>
 <th>Area</th>
@@ -721,4 +721,32 @@
 </tr>
 </tbody>
 </table>
-<p>The installer and upgrades never overwrite these changes.</p></div></details><details class="afh-faq-qa" id="faq-is-there-an-ai-recommends-panel"><summary>Is there an "AI Recommends" panel?</summary><div class="afh-faq-a"><p>A preview of one exists behind the build option <code>AI_PREVIEW</code>, which ships set to <em>Exclude</em>. Leave it excluded. It is not part of this release and calls no AI service.</p></div></details><details class="afh-faq-qa" id="faq-where-do-i-report-a-problem-with-the-product-itself"><summary>Where do I report a problem with the product itself?</summary><div class="afh-faq-a"><p>Through whoever supplied your installation. Releases, release notes and checksums are at <a href="https://github.com/praveensehgal/apex-feedback-hub/releases">https://github.com/praveensehgal/apex-feedback-hub/releases</a>.</p></div></details></section>
+<p>The installer and upgrades never overwrite these changes.</p></div></details><details class="afh-faq-qa" id="faq-can-the-hub-be-made-simpler-for-end-users"><summary>Can the Hub be made simpler for end users?</summary><div class="afh-faq-a"><p>Yes. Three settings on page 60 each switch one feature off for everyone, administrators included. Each is <code>Y</code> or <code>N</code>. A new install and every upgrade start with <code>Y</code>, and an upgrade keeps a value you changed.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>With <code>N</code>, nobody sees</th>
+<th>What still happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FOLLOW_ENABLED</code></td>
+<td>Follow and Unfollow on a ticket, the Following list and count on My Work, follower counts, "Notify me about this ticket" on Submit Feedback</td>
+<td>People still follow their own tickets without seeing it: the reporter, the assignee, anyone who comments or is @mentioned, the tester, and the reporter of a duplicate merged into the ticket. They keep getting its notifications.</td>
+</tr>
+<tr>
+<td><code>NOTIFY_PREFS_ENABLED</code></td>
+<td>Mute and Unmute, the Preferences button, and page 51 (it refuses entry)</td>
+<td>Everyone is notified by the install default, <code>DEFAULT_NOTIFY_PRESET</code>. Mutes, presets and per-event choices made earlier are ignored, not deleted.</td>
+</tr>
+<tr>
+<td><code>AFFECTED_ENABLED</code></td>
+<td>"This affects me too" and its undo on a ticket, the affected-users count, "I'm affected too" on Submit Feedback</td>
+<td>Submit Feedback still lists similar tickets while the user types, each with a link to open it.</td>
+</tr>
+</tbody>
+</table>
+<p>The server refuses a switched-off action as well (error <code>AFH-AUTH-002</code>, "This feature is switched off in this Hub."), so a hidden button cannot be used by a direct call.</p>
+<p>Set a value back to <code>Y</code> and the feature returns for everyone, with every follow, mute, preset and affected mark as it was.</p></div></details><details class="afh-faq-qa" id="faq-is-there-an-ai-recommends-panel"><summary>Is there an "AI Recommends" panel?</summary><div class="afh-faq-a"><p>A preview of one exists behind the build option <code>AI_PREVIEW</code>, which ships set to <em>Exclude</em>. Leave it excluded. It is not part of this release and calls no AI service.</p></div></details><details class="afh-faq-qa" id="faq-where-do-i-report-a-problem-with-the-product-itself"><summary>Where do I report a problem with the product itself?</summary><div class="afh-faq-a"><p>Through whoever supplied your installation. Releases, release notes and checksums are at <a href="https://github.com/praveensehgal/apex-feedback-hub/releases">https://github.com/praveensehgal/apex-feedback-hub/releases</a>.</p></div></details></section>

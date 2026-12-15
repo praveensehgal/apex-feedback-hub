@@ -760,6 +760,29 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
     RETURN CASE WHEN l_value IN ('Y', 'N') THEN l_value ELSE p_default END;
   END config_yn;
 
+  -- Slim Hub settings (default Y: a feature is on unless an admin switched it off).
+  FUNCTION follow_enabled_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN config_yn('FOLLOW_ENABLED', 'Y');
+  END follow_enabled_yn;
+
+  FUNCTION notify_prefs_enabled_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN config_yn('NOTIFY_PREFS_ENABLED', 'Y');
+  END notify_prefs_enabled_yn;
+
+  FUNCTION affected_enabled_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN config_yn('AFFECTED_ENABLED', 'Y');
+  END affected_enabled_yn;
+
+  PROCEDURE assert_feature(p_key IN VARCHAR2) IS
+  BEGIN
+    IF config_yn(p_key, 'Y') = 'N' THEN
+      raise_error(c_err_auth_002, 'This feature is switched off in this Hub.');
+    END IF;
+  END assert_feature;
+
   -- Admin mutation; implemented in afh_security_int_pkg (file-size rule).
   PROCEDURE set_config(p_key IN VARCHAR2, p_value IN VARCHAR2) IS
   BEGIN

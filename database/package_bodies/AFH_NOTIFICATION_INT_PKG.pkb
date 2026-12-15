@@ -83,6 +83,9 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     l_email  afh_notification_prefs.email_enabled%TYPE;
     l_in_app afh_notification_prefs.in_app_enabled%TYPE;
   BEGIN
+    IF afh_security_pkg.notify_prefs_enabled_yn = 'N' THEN
+      RETURN FALSE;                                    -- overrides ignored while preferences are off
+    END IF;
     SELECT p.email_enabled, p.in_app_enabled
       INTO l_email, l_in_app
       FROM afh_notification_prefs p

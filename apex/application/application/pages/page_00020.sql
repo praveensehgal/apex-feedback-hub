@@ -397,6 +397,9 @@ wwv_flow_imp_page.create_page_item(
 ,p_item_sequence=>70
 ,p_item_plug_id=>wwv_flow_imp.id(70500000000001010)
 ,p_display_as=>'NATIVE_HIDDEN'
+,p_display_when=>'afh_security_pkg.affected_enabled_yn = ''Y'''
+,p_display_when2=>'PLSQL'
+,p_display_when_type=>'EXPRESSION'
 ,p_field_template=>2040785906935475274
 ,p_item_template_options=>'#DEFAULT#'
 ,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
@@ -533,6 +536,9 @@ wwv_flow_imp_page.create_page_item(
 ,p_item_default=>'Y'
 ,p_prompt=>'Notify me about this ticket'
 ,p_display_as=>'NATIVE_YES_NO'
+,p_display_when=>'afh_security_pkg.follow_enabled_yn = ''Y'''
+,p_display_when2=>'PLSQL'
+,p_display_when_type=>'EXPRESSION'
 ,p_field_template=>3031561666792084173
 ,p_item_template_options=>'#DEFAULT#'
 ,p_is_persistent=>'N'

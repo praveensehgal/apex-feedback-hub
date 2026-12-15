@@ -80,6 +80,13 @@ BEGIN
       'Y: users without a developer, application owner or administrator role see only tickets they reported, are assigned, follow or have a task on');
   put('SOURCE_LINK_AUDIENCE', 'ALL', 'CHOICE',
       'Who sees "Open the page this was reported from" on a ticket: ALL, DEVELOPER (developers and above), ADMIN or NOBODY');
+  -- Slim Hub: each feature can be switched off for everyone (hidden on screen, refused by the server)
+  put('FOLLOW_ENABLED', 'Y', 'YN',
+      'Y: users can follow and unfollow tickets. N: the controls are hidden for everyone; people still follow their own tickets automatically');
+  put('NOTIFY_PREFS_ENABLED', 'Y', 'YN',
+      'Y: users can mute tickets and choose how they are notified (page 51). N: hidden for everyone and everyone gets the install default (DEFAULT_NOTIFY_PRESET); stored choices are kept for later');
+  put('AFFECTED_ENABLED', 'Y', 'YN',
+      'Y: users can say they are affected by an existing ticket. N: hidden; similar tickets are still listed for information');
   -- Licensing hook (no-op in this release)
   put('LICENSE_KEY',         NULL,                'TEXT',  'License key; validated by a future release, ignored today', 'Y', 'Y');
 END;

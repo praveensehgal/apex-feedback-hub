@@ -214,7 +214,8 @@ CREATE OR REPLACE PACKAGE BODY afh_ticket_pkg AS
   PROCEDURE after_create(p_row IN afh_tickets%ROWTYPE, p_follow_yn IN VARCHAR2, p_routing_rule_id IN NUMBER) IS
     l_task_id NUMBER;
   BEGIN
-    IF NVL(p_follow_yn, 'Y') = 'Y' THEN
+    -- With the Follow controls switched off nobody can opt out, so the reporter always follows.
+    IF NVL(p_follow_yn, 'Y') = 'Y' OR afh_security_pkg.follow_enabled_yn = 'N' THEN
       afh_notification_pkg.follow(p_row.ticket_id, p_row.reporter_user_id, c_src_reporter);
     END IF;
     IF p_row.assignee_user_id IS NOT NULL THEN
@@ -707,6 +708,7 @@ CREATE OR REPLACE PACKAGE BODY afh_ticket_pkg AS
     l_row     afh_tickets%ROWTYPE;
   BEGIN
     afh_security_pkg.assert_authenticated;
+    afh_security_pkg.assert_feature('AFFECTED_ENABLED');
     l_user_id := afh_security_pkg.current_user_id;
     l_row     := get_row(p_ticket_id);
     IF is_affected(p_ticket_id) THEN RETURN; END IF;   -- idempotent: one row per user
@@ -728,6 +730,7 @@ CREATE OR REPLACE PACKAGE BODY afh_ticket_pkg AS
     l_user_id NUMBER;
   BEGIN
     afh_security_pkg.assert_authenticated;
+    afh_security_pkg.assert_feature('AFFECTED_ENABLED');
     l_user_id := afh_security_pkg.current_user_id;
     DELETE FROM afh_affected_users WHERE ticket_id = p_ticket_id AND user_id = l_user_id;
     IF SQL%ROWCOUNT = 0 THEN RETURN; END IF;

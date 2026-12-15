@@ -952,6 +952,24 @@ Yes, without touching the theme. `PRODUCT_NAME`, `BRAND_LOGO_URL`, `BRAND_PRIMAR
 
 The installer and upgrades never overwrite these changes.
 
+### Can the Hub be made simpler for end users?
+
+Yes. Three settings on page 60 each switch one feature off for everyone, administrators
+included. Each is `Y` or `N`. A new install and every upgrade start with `Y`, and an upgrade keeps
+a value you changed.
+
+| Setting | With `N`, nobody sees | What still happens |
+|---|---|---|
+| `FOLLOW_ENABLED` | Follow and Unfollow on a ticket, the Following list and count on My Work, follower counts, "Notify me about this ticket" on Submit Feedback | People still follow their own tickets without seeing it: the reporter, the assignee, anyone who comments or is @mentioned, the tester, and the reporter of a duplicate merged into the ticket. They keep getting its notifications. |
+| `NOTIFY_PREFS_ENABLED` | Mute and Unmute, the Preferences button, and page 51 (it refuses entry) | Everyone is notified by the install default, `DEFAULT_NOTIFY_PRESET`. Mutes, presets and per-event choices made earlier are ignored, not deleted. |
+| `AFFECTED_ENABLED` | "This affects me too" and its undo on a ticket, the affected-users count, "I'm affected too" on Submit Feedback | Submit Feedback still lists similar tickets while the user types, each with a link to open it. |
+
+The server refuses a switched-off action as well (error `AFH-AUTH-002`, "This feature is
+switched off in this Hub."), so a hidden button cannot be used by a direct call.
+
+Set a value back to `Y` and the feature returns for everyone, with every follow, mute, preset and
+affected mark as it was.
+
 ### Is there an "AI Recommends" panel?
 
 A preview of one exists behind the build option `AI_PREVIEW`, which ships set to *Exclude*. Leave

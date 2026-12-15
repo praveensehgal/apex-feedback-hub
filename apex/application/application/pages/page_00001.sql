@@ -87,7 +87,9 @@ wwv_flow_imp_page.create_page_plug(
 '  badge(''assigned'',  ''Assigned to me'',        c.assigned_open, ''afh-assigned'');',
 '  badge(''info'',      ''Information requests'',  c.info_requests, ''afh-tasks'');',
 '  badge(''tests'',     ''Tests to run'',          c.test_requests, ''afh-tests'');',
-'  badge(''following'', ''Following'',             c.following,     ''afh-following'');',
+'  IF afh_security_pkg.follow_enabled_yn = ''Y'' THEN',
+'    badge(''following'', ''Following'',             c.following,     ''afh-following'');',
+'  END IF;',
 '  badge(''reported'',  ''Reported by me (open)'', c.reported_open, ''afh-reported'');',
 '  l_out := l_out || (''<a class="afh-count" href="''',
 '        || apex_util.prepare_url(''f?p='' || :APP_ID || '':50:'' || :APP_SESSION) || ''">''',
@@ -693,7 +695,8 @@ wwv_flow_imp_page.create_report_region(
 '       last_activity_at,',
 '       is_archived,',
 '       can_unfollow_yn,',
-'       CASE WHEN is_muted = ''Y''',
+'       CASE WHEN afh_security_pkg.notify_prefs_enabled_yn = ''N'' THEN NULL',
+'            WHEN is_muted = ''Y''',
 '            THEN ''<button type="button" class="t-Button t-Button--small t-Button--simple afh-follow-action" data-action="UNMUTE" data-ticket-id="'' || ticket_id || ''">Unmute</button>''',
 '            ELSE ''<button type="button" class="t-Button t-Button--small t-Button--simple afh-follow-action" data-action="MUTE" data-ticket-id="'' || ticket_id || ''">Mute</button>'' END',
 '       || CASE WHEN can_unfollow_yn = ''Y''',
@@ -702,6 +705,9 @@ wwv_flow_imp_page.create_report_region(
 '  FROM afh_v_my_work_followed',
 ' WHERE is_archived = ''N''',
 ' ORDER BY last_activity_at DESC'))
+,p_display_when_condition=>'afh_security_pkg.follow_enabled_yn = ''Y'''
+,p_display_when_cond2=>'PLSQL'
+,p_display_condition_type=>'EXPRESSION'
 ,p_ajax_enabled=>'Y'
 ,p_lazy_loading=>false
 ,p_query_row_template=>2538654340625403440
@@ -1182,6 +1188,9 @@ wwv_flow_imp_page.create_worksheet_column(
 ,p_column_type=>'NUMBER'
 ,p_heading_alignment=>'RIGHT'
 ,p_column_alignment=>'RIGHT'
+,p_display_condition_type=>'EXPRESSION'
+,p_display_condition=>'afh_security_pkg.follow_enabled_yn = ''Y'''
+,p_display_condition2=>'PLSQL'
 ,p_use_as_row_header=>'N'
 );
 wwv_flow_imp_page.create_worksheet_rpt(
@@ -1314,6 +1323,9 @@ wwv_flow_imp_page.create_page_process(
 '  apex_json.close_object;',
 'END;'))
 ,p_process_clob_language=>'PLSQL'
+,p_process_when=>'afh_security_pkg.follow_enabled_yn = ''Y'''
+,p_process_when_type=>'EXPRESSION'
+,p_process_when2=>'PLSQL'
 ,p_security_scheme=>wwv_flow_imp.id(68608126239417213)
 ,p_internal_uid=>70100000000001930
 );

@@ -276,6 +276,9 @@ wwv_flow_imp_page.create_page_button(
 ,p_button_template_id=>2082829544945815391
 ,p_button_image_alt=>'Preferences'
 ,p_button_redirect_url=>'f?p=&APP_ID.:51:&SESSION.::&DEBUG.:::'
+,p_button_condition=>'afh_security_pkg.notify_prefs_enabled_yn = ''Y'''
+,p_button_condition2=>'PLSQL'
+,p_button_condition_type=>'EXPRESSION'
 ,p_icon_css_classes=>'fa-sliders'
 ,p_grid_new_row=>'Y'
 );

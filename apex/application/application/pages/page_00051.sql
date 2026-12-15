@@ -34,7 +34,7 @@ wwv_flow_imp_page.create_page(
 '.afh-pref-select { padding: 4px 8px; border: 1px solid var(--afh-border); border-radius: var(--afh-radius-xs); background: var(--afh-paper); font: inherit; }'))
 ,p_step_template=>4072355960268175073
 ,p_page_template_options=>'#DEFAULT#'
-,p_required_role=>wwv_flow_imp.id(68608126239417213)
+,p_required_role=>wwv_flow_imp.id(72300000000000100)
 ,p_protection_level=>'C'
 ,p_page_component_map=>'25'
 );
