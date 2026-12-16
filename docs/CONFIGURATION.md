@@ -132,6 +132,14 @@ Hub be made simpler for end users?*
 | `NOTIFY_PREFS_ENABLED` | YN | `Y` | `N`: no Mute or Unmute and no Notification Preferences (page 51). Everyone gets the install default `DEFAULT_NOTIFY_PRESET`; stored mutes and preferences are ignored and come back when set to `Y` |
 | `AFFECTED_ENABLED` | YN | `Y` | `N`: no "This affects me too" and no affected-users count. Submit Feedback still lists similar tickets, for information |
 
+`REPORTER_HUB_ACCESS` (YN, default `Y`, Release 1.0.86) does not switch a feature off for everyone;
+it decides who opens the Hub at all. With `N`, a user who is not a tester, developer, application
+owner or administrator on any application can only send feedback from their own application (page
+20). The Hub's other pages refuse them (authorization scheme `AFH_CAN_OPEN_HUB`), they see no menu,
+page 20 offers no "Open ticket" button, and their e-mail has no link to the ticket. They are still
+mailed as before. Their tickets offer no "Request information" (More Information), since they could
+not answer there. Role holders keep everything. FAQ: *Can people send feedback without using the Hub?*
+
 ## Scheduler jobs
 
 Not configuration rows, but set per installation. All are created **disabled** by the installer.

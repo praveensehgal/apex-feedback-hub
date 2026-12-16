@@ -962,13 +962,34 @@ a value you changed.
 |---|---|---|
 | `FOLLOW_ENABLED` | Follow and Unfollow on a ticket, the Following list and count on My Work, follower counts, "Notify me about this ticket" on Submit Feedback | People still follow their own tickets without seeing it: the reporter, the assignee, anyone who comments or is @mentioned, the tester, and the reporter of a duplicate merged into the ticket. They keep getting its notifications. |
 | `NOTIFY_PREFS_ENABLED` | Mute and Unmute, the Preferences button, and page 51 (it refuses entry) | Everyone is notified by the install default, `DEFAULT_NOTIFY_PRESET`. Mutes, presets and per-event choices made earlier are ignored, not deleted. |
-| `AFFECTED_ENABLED` | "This affects me too" and its undo on a ticket, the affected-users count, "I'm affected too" on Submit Feedback | Submit Feedback still lists similar tickets while the user types, each with a link to open it. |
+| `AFFECTED_ENABLED` | "This affects me too" and its undo on a ticket, the affected-users count, "I'm affected too" on Submit Feedback | Submit Feedback still lists similar tickets while the user types, each with a link to open it (no link for users the Hub is closed to, see below). |
 
 The server refuses a switched-off action as well (error `AFH-AUTH-002`, "This feature is
 switched off in this Hub."), so a hidden button cannot be used by a direct call.
 
 Set a value back to `Y` and the feature returns for everyone, with every follow, mute, preset and
 affected mark as it was.
+
+### Can people send feedback without using the Hub?
+
+Yes. Set `REPORTER_HUB_ACCESS` to `N` on page 60 (Release 1.0.86 and later). Then a user who is not
+a tester, developer, application owner or administrator on any application:
+
+- sends feedback with the Feedback button in their own application, as before (page 20);
+- is refused by every other Hub page (My Work, All Feedback, Application Health, a ticket,
+  Notifications), with the message "The Feedback Hub is not open to you. Send feedback with the
+  Feedback button in your application; you will get e-mail about it.";
+- sees no menu, and no "Open ticket" or "Open" buttons on page 20;
+- gets the same e-mails as before, without the "Open the ticket:" line and link;
+- is never asked for more information: their tickets do not offer "Request information", and the
+  Hub refuses it with "The person who reported this ticket cannot open the Feedback Hub, so they
+  cannot answer a request for information there. Contact them directly."
+
+Testers keep the Hub, because they record test results on the ticket. An administrator acting as
+another user keeps it too, so they can switch back; acting as someone does not open the Hub to a user
+who would not otherwise have it. A ticket already waiting for more information when you switch to
+`N` can still be moved on (resume, resolve or reject). Set it back to `Y` and everyone has the Hub
+again, "Request information" included.
 
 ### Is there an "AI Recommends" panel?
 

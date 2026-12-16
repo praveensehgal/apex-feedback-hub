@@ -31,7 +31,7 @@ wwv_flow_imp_page.create_page(
 '.afh-hbar-value { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--afh-ink); min-width: 32px; text-align: right; }'))
 ,p_step_template=>4072355960268175073
 ,p_page_template_options=>'#DEFAULT#'
-,p_required_role=>wwv_flow_imp.id(68608126239417213)
+,p_required_role=>wwv_flow_imp.id(72300000000000200)
 ,p_protection_level=>'C'
 ,p_page_component_map=>'23'
 );

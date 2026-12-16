@@ -50,6 +50,11 @@ CREATE OR REPLACE PACKAGE afh_workflow_int_pkg AUTHID DEFINER AS
   -- SYSTEM never satisfies a user call.
   FUNCTION actor_allowed(p_rule IN t_rule, p_ticket IN afh_tickets%ROWTYPE) RETURN BOOLEAN;
 
+  -- FALSE only for a move to More Information on a ticket whose reporter cannot open the Hub
+  -- (REPORTER_HUB_ACCESS = N, afh_security_pkg.hub_open_to): they could not answer the
+  -- question there, so it is neither offered nor accepted (Release 1.0.86).
+  FUNCTION reporter_can_answer(p_rule IN t_rule, p_ticket IN afh_tickets%ROWTYPE) RETURN BOOLEAN;
+
   -- Comma list of required facts not satisfied by the payload or the ticket; NULL when complete.
   FUNCTION missing_facts(
     p_rule    IN t_rule,

@@ -19,7 +19,7 @@ wwv_flow_imp_page.create_page(
 ,p_autocomplete_on_off=>'OFF'
 ,p_step_template=>2526646919027767344
 ,p_page_template_options=>'#DEFAULT#'
-,p_required_role=>wwv_flow_imp.id(68608126239417213)
+,p_required_role=>wwv_flow_imp.id(72300000000000200)
 ,p_page_comment=>wwv_flow_string.join(wwv_flow_t_varchar2(
 'Entry point for links in notification e-mail: f?p=<app>:11::::11:P11_TICKET_NO:<number>.',
 'Page 10 refuses URL values without a checksum, and a mail built by a job has no APEX session',

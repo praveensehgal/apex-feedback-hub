@@ -87,7 +87,8 @@ CREATE OR REPLACE PACKAGE afh_workflow_pkg AUTHID DEFINER AS
     reason_required VARCHAR2(1 CHAR),
     display_seq     NUMBER);
   TYPE t_transition_tab IS TABLE OF t_transition;
-  -- Transitions the current user may perform now (for buttons / select lists).
+  -- Transitions the current user may perform now (for buttons / select lists). These three
+  -- leave out More Information when the reporter cannot open the Hub (Release 1.0.86).
   FUNCTION allowed_transitions(p_ticket_id IN NUMBER) RETURN t_transition_tab PIPELINED;
   FUNCTION can_transition(p_ticket_id IN NUMBER, p_to_status_code IN VARCHAR2) RETURN BOOLEAN;
   -- TRUE when the move exists and the current user may make it, whether or not the facts it

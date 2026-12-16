@@ -24,7 +24,7 @@ wwv_flow_imp_shared.create_flow_process(
 '    p_inline        => CASE WHEN apex_application.g_x02 = ''Y'' THEN ''Y'' ELSE ''N'' END);',
 'END;'))
 ,p_process_clob_language=>'PLSQL'
-,p_security_scheme=>wwv_flow_imp.id(68608126239417213)
+,p_security_scheme=>wwv_flow_imp.id(72300000000000200)
 ,p_version_scn=>165934671
 );
 wwv_flow_imp.component_end;

@@ -87,6 +87,8 @@ BEGIN
       'Y: users can mute tickets and choose how they are notified (page 51). N: hidden for everyone and everyone gets the install default (DEFAULT_NOTIFY_PRESET); stored choices are kept for later');
   put('AFFECTED_ENABLED', 'Y', 'YN',
       'Y: users can say they are affected by an existing ticket. N: hidden; similar tickets are still listed for information');
+  put('REPORTER_HUB_ACCESS', 'Y', 'YN',
+      'Y: everyone signed in can open the Hub''s pages and mail links the ticket. N: only testers, developers, application owners and administrators can; everyone else sends feedback from their application, gets e-mail without a link and is never asked for more information');
   -- Licensing hook (no-op in this release)
   put('LICENSE_KEY',         NULL,                'TEXT',  'License key; validated by a future release, ignored today', 'Y', 'Y');
 END;

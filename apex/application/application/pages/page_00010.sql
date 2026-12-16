@@ -137,7 +137,7 @@ wwv_flow_imp_page.create_page(
 ,p_step_template=>2526646919027767344
 ,p_page_css_classes=>'afh-detail'
 ,p_page_template_options=>'#DEFAULT#'
-,p_required_role=>wwv_flow_imp.id(68608126239417213)
+,p_required_role=>wwv_flow_imp.id(72300000000000200)
 ,p_protection_level=>'C'
 ,p_page_component_map=>'25'
 );

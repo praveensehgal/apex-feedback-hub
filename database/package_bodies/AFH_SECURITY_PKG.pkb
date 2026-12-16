@@ -512,6 +512,32 @@ CREATE OR REPLACE PACKAGE BODY afh_security_pkg AS
            END;
   END audience_yn;
 
+  -- REPORTER_HUB_ACCESS: a missing or unreadable value reads Y. With N the user needs the
+  -- ladder rank TESTER on any application (max_rank also counts application ownership).
+  FUNCTION hub_open_to(p_user_id IN NUMBER) RETURN BOOLEAN IS
+  BEGIN
+    RETURN config_yn('REPORTER_HUB_ACCESS', 'Y') = 'Y'
+        OR max_rank(p_user_id, NULL, TRUE) >= rank_of(c_role_tester);
+  END hub_open_to;
+
+  -- While switched, only the person who signed in decides: an administrator acting as a
+  -- submitter keeps the Hub (and Revert); a submitter does not get in by switching to anyone,
+  -- a role holder included (Act As mode ALL lets any user switch).
+  FUNCTION hub_open RETURN BOOLEAN IS
+  BEGIN
+    IF NOT is_authenticated THEN
+      RETURN FALSE;
+    ELSIF has_switch_yn = 'Y' THEN
+      RETURN hub_open_to(user_id_of(real_subject));
+    END IF;
+    RETURN hub_open_to(current_user_id);
+  END hub_open;
+
+  FUNCTION hub_open_yn RETURN VARCHAR2 IS
+  BEGIN
+    RETURN yn(hub_open);
+  END hub_open_yn;
+
   -- =========================================================== ticket-scoped permissions
   -- Application of a ticket; NULL when the ticket does not exist.
   FUNCTION ticket_app(p_ticket_id IN NUMBER) RETURN NUMBER IS

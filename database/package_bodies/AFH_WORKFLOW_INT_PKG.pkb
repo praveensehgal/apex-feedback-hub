@@ -76,6 +76,12 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
     RETURN FALSE;   -- SYSTEM is never satisfied by a user call
   END actor_allowed;
 
+  FUNCTION reporter_can_answer(p_rule IN t_rule, p_ticket IN afh_tickets%ROWTYPE) RETURN BOOLEAN IS
+  BEGIN
+    RETURN p_rule.to_status_code <> afh_workflow_pkg.c_st_more_info
+        OR afh_security_pkg.hub_open_to(p_ticket.reporter_user_id);
+  END reporter_can_answer;
+
   -- ------------------------------------------------------------------ fact predicates
   FUNCTION is_classified(p_ticket IN afh_tickets%ROWTYPE, p_p IN afh_workflow_pkg.t_payload) RETURN BOOLEAN IS
     l_cnt PLS_INTEGER;
@@ -482,6 +488,10 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_int_pkg AS
     END IF;
     IF NOT p_is_system AND NOT actor_allowed(l_rule, l_t) THEN
       deny('You are not allowed to perform this transition.');
+    END IF;
+    IF NOT reporter_can_answer(l_rule, l_t) THEN
+      deny('The person who reported this ticket cannot open the Feedback Hub, so they cannot answer'
+        || ' a request for information there. Contact them directly.');
     END IF;
     l_missing := missing_facts(l_rule, l_t, l_p);
     IF l_missing IS NOT NULL THEN

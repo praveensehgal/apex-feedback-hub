@@ -15,7 +15,7 @@ wwv_flow_imp_shared.create_security_scheme(
  p_id=>wwv_flow_imp.id(72300000000000100)
 ,p_name=>'AFH_NOTIFY_PREFS_ON'
 ,p_scheme_type=>'NATIVE_FUNCTION_BODY'
-,p_attribute_01=>'RETURN afh_security_pkg.is_authenticated AND afh_security_pkg.notify_prefs_enabled_yn = ''Y'';'
+,p_attribute_01=>'RETURN afh_security_pkg.hub_open AND afh_security_pkg.notify_prefs_enabled_yn = ''Y'';'
 ,p_error_message=>'This page is switched off in this Hub.'
 ,p_version_scn=>138972776
 ,p_caching=>'BY_USER_BY_PAGE_VIEW'

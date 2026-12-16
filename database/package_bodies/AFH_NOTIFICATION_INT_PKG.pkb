@@ -398,6 +398,22 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     RETURN l_out;
   END substitute;
 
+  -- For a recipient the Hub is closed to (REPORTER_HUB_ACCESS = N, Release 1.0.86): a template line
+  -- holding only #LINK# goes, with the label line right above it when that ends in a colon ("Open
+  -- the ticket:"); a #LINK# inside other text goes on its own and the words around it stay. Then the
+  -- extra blank lines close up. Works on any admin-edited template.
+  FUNCTION without_link(p_body IN CLOB) RETURN CLOB IS
+    c_nl  CONSTANT VARCHAR2(1)  := CHR(10);
+    c_sp  CONSTANT VARCHAR2(10) := '[ ' || CHR(9) || CHR(13) || ']*';
+    c_any CONSTANT VARCHAR2(10) := '[^' || c_nl || ']*';
+    l_out CLOB;
+  BEGIN
+    l_out := REGEXP_REPLACE(p_body, c_any || ':' || c_sp || c_nl || c_sp || '#LINK#' || c_sp || '(' || c_nl || '|$)');
+    l_out := REGEXP_REPLACE(l_out, '(^|' || c_nl || ')' || c_sp || '#LINK#' || c_sp || '(' || c_nl || '|$)', '\1');
+    l_out := REPLACE(l_out, '#LINK#');
+    RETURN REGEXP_REPLACE(l_out, c_nl || '{3,}', c_nl || c_nl);
+  END without_link;
+
   -- Plain-text rendering only: nothing is HTML-escaped because the mail channel is
   -- text. Callers guarantee p_summary carries no restricted facts (spec §19.2).
   PROCEDURE render_core(
@@ -416,6 +432,11 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
   BEGIN
     IF NOT load_template(p_event_code, p_channel_code, l_subject, l_body) THEN
       fallback_template(p_event_code, p_channel_code, l_subject, l_body);
+    END IF;
+    IF p_channel_code = c_channel_email AND p_recipient_id IS NOT NULL
+       AND NOT afh_security_pkg.hub_open_to(p_recipient_id) THEN
+      l_body    := without_link(l_body);
+      l_subject := RTRIM(REPLACE(l_subject, '#LINK#'));
     END IF;
     ticket_facts(p_ticket_id, l_names, l_values);
     party_facts(p_recipient_id, p_summary, l_names, l_values);

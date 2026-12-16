@@ -105,6 +105,14 @@ CREATE OR REPLACE PACKAGE afh_security_pkg AUTHID DEFINER AS
   -- Data-driven navigation visibility (AFH_NAV_ENTRIES.AUDIENCE_CODE dispatch):
   -- AUTHENTICATED, DEVELOPER_OR_ABOVE, APP_OWNER_OR_ADMIN, ADMIN. Unknown code: 'N'.
   FUNCTION audience_yn(p_audience_code IN VARCHAR2) RETURN VARCHAR2;
+  -- Hub access (REPORTER_HUB_ACCESS, Release 1.0.86). With Y everyone signed in opens the Hub's
+  -- pages; with N only a tester or above on any application, or an application owner. Page 20
+  -- (Submit Feedback) does not ask. hub_open_to decides for any user (mail links);
+  -- hub_open for this session; while an Act As switch is held, the person who signed in decides
+  -- (an administrator keeps Revert; switching never opens the Hub to a submitter).
+  FUNCTION hub_open_to(p_user_id IN NUMBER) RETURN BOOLEAN;
+  FUNCTION hub_open RETURN BOOLEAN;
+  FUNCTION hub_open_yn RETURN VARCHAR2;
 
   -- ----------------------------------------------------------------- ticket-scoped permissions (spec §9.2)
   FUNCTION can_view_ticket(p_ticket_id IN NUMBER) RETURN BOOLEAN;           -- authenticated and ticket_visible_yn (OWN_TICKETS_ONLY)

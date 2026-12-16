@@ -32,6 +32,7 @@ prompt --install
 @@application/shared_components/security/authorizations/afh_can_classify.sql
 @@application/shared_components/security/authorizations/afh_can_assign.sql
 @@application/shared_components/security/authorizations/afh_notify_prefs_on.sql
+@@application/shared_components/security/authorizations/afh_can_open_hub.sql
 @@application/shared_components/navigation/navigation_bar.sql
 @@application/shared_components/logic/application_processes/afh_after_auth.sql
 @@application/shared_components/logic/application_processes/act_as_switch.sql

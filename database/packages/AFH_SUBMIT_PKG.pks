@@ -61,8 +61,15 @@ CREATE OR REPLACE PACKAGE afh_submit_pkg AUTHID DEFINER AS
   -- One transaction: get_validated -> create_ticket -> store_context (items merged from
   -- browser + server snapshot; shared mode reads server values itself) -> attachments
   -- (screenshot, annotated derivative, staged files) -> mark affected ticket -> consume.
-  -- Idempotent on cid. Writes {"ok":true,"ticket_no":...,"ticket_url":...}. Commits.
+  -- Idempotent on cid. Writes {"ok":true,"ticket_no":...,"ticket_url":...,"notice":...}. Commits.
   PROCEDURE submit(p_cid IN VARCHAR2, p_remove_screenshot IN VARCHAR2);
+
+  -- URL of the ticket page for the current user; NULL while the Hub is closed to them
+  -- (REPORTER_HUB_ACCESS = N, no Hub role), so page 20 offers no "Open" button. Public for tests.
+  FUNCTION hub_ticket_url(p_ticket_no IN VARCHAR2) RETURN VARCHAR2;
+
+  -- The sentence page 20 shows after "Ticket X was created.": what the user will hear and how.
+  FUNCTION success_notice RETURN VARCHAR2;
 
   -- The "I am affected too" pick on Submit Feedback (P20_AFFECTED_TICKET, a ticket number):
   -- marks the current user affected; NULL or an unknown number does nothing. Public for tests

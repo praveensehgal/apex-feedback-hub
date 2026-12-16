@@ -105,7 +105,8 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
                  AND s.is_active = 'Y'
                ORDER BY t.display_seq, t.to_status_code) LOOP
       l_rule := afh_workflow_int_pkg.find_rule(l_t.status_code, r.to_status_code);
-      IF afh_workflow_int_pkg.actor_allowed(l_rule, l_t) THEN
+      IF afh_workflow_int_pkg.actor_allowed(l_rule, l_t)
+         AND afh_workflow_int_pkg.reporter_can_answer(l_rule, l_t) THEN
         l_out.to_status_code  := l_rule.to_status_code;
         l_out.to_label        := l_rule.to_label;
         l_out.label           := NVL(l_rule.label, l_rule.to_label);
@@ -127,7 +128,8 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
     IF l_rule.workflow_transition_id IS NULL THEN
       RETURN FALSE;
     END IF;
-    IF NOT afh_workflow_int_pkg.actor_allowed(l_rule, l_t) THEN
+    IF NOT afh_workflow_int_pkg.actor_allowed(l_rule, l_t)
+       OR NOT afh_workflow_int_pkg.reporter_can_answer(l_rule, l_t) THEN
       RETURN FALSE;
     END IF;
     RETURN afh_workflow_int_pkg.missing_facts(l_rule, l_t, empty_payload) IS NULL;
@@ -140,7 +142,8 @@ CREATE OR REPLACE PACKAGE BODY afh_workflow_pkg AS
     l_t    := ticket_row(p_ticket_id);
     l_rule := afh_workflow_int_pkg.find_rule(l_t.status_code, UPPER(TRIM(p_to_status_code)));
     RETURN l_rule.workflow_transition_id IS NOT NULL
-       AND afh_workflow_int_pkg.actor_allowed(l_rule, l_t);
+       AND afh_workflow_int_pkg.actor_allowed(l_rule, l_t)
+       AND afh_workflow_int_pkg.reporter_can_answer(l_rule, l_t);
   END transition_offered;
 
   FUNCTION missing_facts(p_ticket_id IN NUMBER, p_to_status_code IN VARCHAR2) RETURN VARCHAR2 IS

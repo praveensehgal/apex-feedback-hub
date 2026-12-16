@@ -62,7 +62,8 @@ DECLARE
          'E-mail notification for ' || p_event);
   END seed_event;
 BEGIN
-  seed_event('NEW_TICKET',      'Ticket created',                 'Your ticket has been created. Use the link below to follow it.');
+  -- No promise of a link: with REPORTER_HUB_ACCESS = N a submitter's mail carries none (Release 1.0.86).
+  seed_event('NEW_TICKET',      'Ticket created',                 'Your ticket has been created.');
   seed_event('ASSIGNMENT',      'Assigned to you',                'This ticket has been assigned to you.');
   -- The assignment mail also reaches the reporter (Release 1.0.77), so it names the assignee.
   seed('ASSIGNMENT', 'EMAIL', '[#PRODUCT_NAME# #ENVIRONMENT#] #TICKET_NO# - Assigned to #ASSIGNEE#',

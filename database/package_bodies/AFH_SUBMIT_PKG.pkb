@@ -304,7 +304,7 @@ CREATE OR REPLACE PACKAGE BODY afh_submit_pkg AS
       apex_json.write('page_name', c.page_name);
       apex_json.write('score', c.score);
       apex_json.write('explanation', c.explanation);
-      apex_json.write('ticket_url', apex_page.get_url(p_page => 10, p_items => 'P10_TICKET_NO', p_values => c.ticket_no));
+      apex_json.write('ticket_url', hub_ticket_url(c.ticket_no));
       apex_json.close_object;
     END LOOP;
     apex_json.close_array;
@@ -482,6 +482,24 @@ CREATE OR REPLACE PACKAGE BODY afh_submit_pkg AS
     IF apex_collection.collection_exists(files_coll(p_cid)) THEN apex_collection.delete_collection(files_coll(p_cid)); END IF;
   END cleanup;
 
+  FUNCTION hub_ticket_url(p_ticket_no IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    IF NOT afh_security_pkg.hub_open THEN
+      RETURN NULL;
+    END IF;
+    RETURN apex_page.get_url(p_page => 10, p_items => 'P10_TICKET_NO', p_values => p_ticket_no);
+  END hub_ticket_url;
+
+  FUNCTION success_notice RETURN VARCHAR2 IS
+  BEGIN
+    IF NOT afh_security_pkg.hub_open THEN
+      RETURN 'You will get e-mail about its progress.';
+    ELSIF afh_security_pkg.notify_prefs_enabled_yn = 'N' THEN
+      RETURN 'You will be notified of updates.';
+    END IF;
+    RETURN 'You will be notified of updates according to your preferences.';
+  END success_notice;
+
   PROCEDURE write_success(p_ticket_id IN NUMBER) IS
     l_no VARCHAR2(20 CHAR);
   BEGIN
@@ -489,7 +507,8 @@ CREATE OR REPLACE PACKAGE BODY afh_submit_pkg AS
     apex_json.open_object;
     apex_json.write('ok', TRUE);
     apex_json.write('ticket_no', l_no);
-    apex_json.write('ticket_url', apex_page.get_url(p_page => 10, p_items => 'P10_TICKET_NO', p_values => l_no));
+    apex_json.write('ticket_url', hub_ticket_url(l_no));
+    apex_json.write('notice', success_notice);
     apex_json.close_object;
   END write_success;
 

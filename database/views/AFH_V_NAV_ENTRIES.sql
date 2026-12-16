@@ -12,6 +12,11 @@
 -- Its children are not seeded rows: one REQUEST entry per active user, labelled
 -- with the user's roles, plus a Revert entry while the session is switched. A
 -- REQUEST entry carries request_value; the list SQL turns it into f?p=...:REQUEST.
+--
+-- REPORTER_HUB_ACCESS = N (Release 1.0.86): a user the Hub is closed to sees no seeded entry and
+-- no user to switch to, since each leads to a page that refuses them (afh_security_pkg.hub_open_yn,
+-- in a scalar subquery so it runs once per query, not once per row).
+-- Only Act as and its Revert stay while such a session holds a switch, so it can switch back.
 CREATE OR REPLACE FORCE VIEW afh_v_nav_entries AS
 SELECT n.nav_entry_id,
        n.list_code,
@@ -39,6 +44,7 @@ SELECT n.nav_entry_id,
   FROM afh_nav_entries n
  WHERE n.is_active = 'Y'
    AND afh_security_pkg.audience_yn(n.audience_code) = 'Y'
+   AND ((SELECT afh_security_pkg.hub_open_yn FROM dual) = 'Y' OR (n.entry_code = 'ACT_AS' AND afh_security_pkg.has_switch_yn = 'Y'))
    AND (n.entry_code <> 'ACT_AS' OR afh_security_pkg.act_as_allowed_yn = 'Y' OR afh_security_pkg.has_switch_yn = 'Y')
 UNION ALL
 SELECT NULL                                       AS nav_entry_id,
@@ -83,6 +89,7 @@ SELECT NULL                                       AS nav_entry_id,
        NULL                                       AS badge_value
   FROM afh_users u
  WHERE u.is_active = 'Y'
-   AND afh_security_pkg.act_as_allowed_yn = 'Y';
+   AND afh_security_pkg.act_as_allowed_yn = 'Y'
+   AND (SELECT afh_security_pkg.hub_open_yn FROM dual) = 'Y';
 
 COMMENT ON TABLE afh_v_nav_entries IS 'Navigation entries visible to the current user; source of the dynamic navigation lists (Plan P00). ACT_AS children are generated from AFH_USERS while Act As is allowed.';
