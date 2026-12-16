@@ -1,4 +1,4 @@
-275fca49ac4b6f90a3f912ba398c7a33050e92783c48f49e04944187845ae5a5  ./apex/application/application/create_application.sql
+3afcb1bf1c6a2d3c3b6611e07a3944b506e0c303f8dff5885246d9645f5f7ac2  ./apex/application/application/create_application.sql
 0dbb36476415a148f2d7b431558b7be5d201451604b2ea28d3c180bda8399f06  ./apex/application/application/delete_application.sql
 5e9032b95a733cc3e264184af1d6fe607706be5ec70b87e1981fb4b625f7c06a  ./apex/application/application/deployment/buildoptions.sql
 2ffb8f55c20ba474e6b1074149e09949f32b652f2006d3ab8f1608d69d2be8fb  ./apex/application/application/deployment/checks.sql
@@ -202,7 +202,7 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./database/pac
 7a7b30f94fed8b12a0ac4b911cd747c2c4af9686ecda0f53b0d4991ff58e045f  ./database/package_bodies/AFH_LAUNCH_PKG.pkb
 f1ad0d508b197138b25e24a3de3db2f3267ebe12a62a7bc98d5d6167695b12c8  ./database/package_bodies/AFH_LICENSE_PKG.pkb
 7651a75e39654883c8f78af50043d3892353c9de027db209f22df69a38154655  ./database/package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
-1687850b5ca72a25ae9d737d5bbc5e7212a40f6844997b2f3c4956160a2b4d1a  ./database/package_bodies/AFH_NOTIFICATION_PKG.pkb
+7f0914a8d93b71746d482606fc4ff510b09acae2769048c4b0ecac0616b60477  ./database/package_bodies/AFH_NOTIFICATION_PKG.pkb
 28b2757ed007e28b63b668b88c8d5fe5455880b8942c025a2e89a506ea3ecd2f  ./database/package_bodies/AFH_REGISTRY_INT_PKG.pkb
 ea7b94a48eb286c3e6c4db4cb668689b3c29eefaec1288e52760c74340b69213  ./database/package_bodies/AFH_REGISTRY_PKG.pkb
 8bcff9402dd0c0405771bc0ad985648a719914adcc6f411203dc42f210c8cf4b  ./database/package_bodies/AFH_REPORTING_PKG.pkb
@@ -333,7 +333,8 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./database/uni
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./database/upgrades/.gitkeep
 56453079f112468fd874adc687551929e1adea55e947e686b7842fa98c521d0e  ./database/upgrades/r1.0.75/upgrade.sql
 31f2ac15447e173248a77f5e7efac4450f8eeeeadc8e2cf6b15477093198883e  ./database/upgrades/r1.0.82/upgrade.sql
-eca0acda2da7eb8e11389474e12fb4dae262898f12fea9d41b49ff00a6f0272d  ./database/upgrades/r1.0.86/upgrade.sql
+9f8a7435ae7900822fece057ea631078c1ad53a43755f095ad1f9b31308dab91  ./database/upgrades/r1.0.86/upgrade.sql
+94ea81eb864f43c98d45ec09d10784f470a1d6404341f2b08ada10ff9481b022  ./database/upgrades/r1.0.87/upgrade.sql
 0f7d3f03b03cf4b5162f5ef70fe0479ad6e02f57467d04d1fb72a782de42b00f  ./database/upgrades/README.md
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./database/views/.gitkeep
 5392f186f932acfb71026c335c5c58ca1ff3b070be89475ec41a3140990a1510  ./database/views/AFH_V_APPLICATIONS.sql
@@ -402,4 +403,4 @@ e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb  ./integration/
 d8f93c5639b2d11680911dff6e91567af4c44dd79a87f8ff2e85d1c8b91f9702  ./licenses/fabric-5.3.0.LICENSE
 86200ce4e92d9a22c41c8647a55f7a5fddff304ff89b4d36ecc699ed8c123d2c  ./licenses/html2canvas-1.4.1.LICENSE
 bb265b65d9da7f809b92a81dadcda0a6663d0317818ef0bd1b7c389c52bd4bba  ./licenses/README.md
-380d77f277e0a936c936d14379e358314c7c621bcb49b8b3d4334b9a4fc062e7  ./README.md
+bfc7ff2783f76efedf51fd3ba67c077987a0fab1c9bdc1f2b3c5afba9b23616f  ./README.md

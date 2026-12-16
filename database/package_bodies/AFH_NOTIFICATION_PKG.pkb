@@ -748,7 +748,9 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     l_ids     apex_t_number;
     l_unpushed BOOLEAN := FALSE;
     l_max     PLS_INTEGER := GREATEST(NVL(p_max_rows, 200), 1);
-    l_enabled BOOLEAN := afh_security_pkg.config_yn('MAIL_ENABLED', 'N') = 'Y';
+    -- Y/N for the query below: 19c does not accept a PL/SQL BOOLEAN inside SQL (Release 1.0.87)
+    l_enabled_yn VARCHAR2(1) := afh_security_pkg.config_yn('MAIL_ENABLED', 'N');
+    l_enabled BOOLEAN := l_enabled_yn = 'Y';
     l_retries PLS_INTEGER := afh_security_pkg.config_number('MAIL_MAX_RETRIES', c_max_retries);
     l_stale   PLS_INTEGER;
   BEGIN
@@ -762,7 +764,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     SELECT n.notification_id BULK COLLECT INTO l_ids
       FROM afh_notifications n
      WHERE n.channel_code = 'EMAIL' AND n.state_code = 'QUEUED'
-       AND (n.last_attempt_at IS NULL OR NOT l_enabled
+       AND (n.last_attempt_at IS NULL OR l_enabled_yn = 'N'
             OR n.last_attempt_at <= SYSTIMESTAMP
                  - NUMTODSINTERVAL(afh_notification_int_pkg.retry_wait_seconds(n.delivery_attempts), 'SECOND'))
      ORDER BY n.notification_id

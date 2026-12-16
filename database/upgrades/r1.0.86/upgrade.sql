@@ -9,6 +9,9 @@
 -- schemes AFH_CAN_OPEN_HUB and AFH_NOTIFY_PREFS_ON, pages 1, 2, 3, 10, 11, 50, 100, 101, 200, the
 -- application processes DOWNLOAD and VIEW_ATTACHMENT, and the static files afh_hub.js and
 -- afh_faq.html). 1.0.83, 1.0.84 and 1.0.85 were intermediate imports, never released.
+-- Since Release 1.0.87 this script also reloads AFH_NOTIFICATION_PKG's body: on Oracle 19c the
+-- body shipped from 1.0.79 to 1.0.86 does not compile, and reloading AFH_SECURITY_PKG's spec
+-- would otherwise leave it invalid and stop the verify below with AFH-INS-009.
 --
 -- What changes (design docs/superpowers/specs/2026-12-15-hub-access-switch-design.md):
 --   * setting REPORTER_HUB_ACCESS (YN, starts at Y; a value already set is kept). With N a user
@@ -56,6 +59,7 @@ PROMPT ---- package bodies
 @@../../package_bodies/AFH_SECURITY_PKG.pkb
 @@../../package_bodies/AFH_SUBMIT_PKG.pkb
 @@../../package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
+@@../../package_bodies/AFH_NOTIFICATION_PKG.pkb
 @@../../package_bodies/AFH_WORKFLOW_PKG.pkb
 @@../../package_bodies/AFH_WORKFLOW_INT_PKG.pkb
 PROMPT ---- seed (adds the setting; keeps every value already set)
