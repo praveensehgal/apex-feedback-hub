@@ -46,3 +46,12 @@ BEGIN
   END IF;
 END;
 /
+DECLARE
+  l_cnt PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_constraints WHERE constraint_name = 'AFH_NOTIFICATION_TEMPLATES_CK5';
+  IF l_cnt = 0 THEN
+    EXECUTE IMMEDIATE q'[ALTER TABLE afh_notification_templates ADD CONSTRAINT AFH_NOTIFICATION_TEMPLATES_CK5 CHECK (to_app_list IN ('Y','N'))]';
+  END IF;
+END;
+/

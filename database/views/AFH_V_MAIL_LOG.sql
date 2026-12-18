@@ -1,5 +1,7 @@
 -- AFH_V_MAIL_LOG: every e-mail notification with its state and, for a mail that was not sent,
--- the reason (Page 67, Release 1.0.77). No addresses and no bodies.
+-- the reason (Page 67, Release 1.0.77). No bodies, and no addresses of Hub users; a mail to an
+-- application's distribution list (no Hub user, Release 1.0.89) shows the list address the
+-- administrator configured.
 CREATE OR REPLACE FORCE VIEW afh_v_mail_log AS
 SELECT n.notification_id,
        n.creation_date,
@@ -8,7 +10,9 @@ SELECT n.notification_id,
        n.event_code,
        afh_notification_int_pkg.event_label(n.event_code)        AS event_label,
        n.recipient_user_id,
-       u.display_name                                            AS recipient_name,
+       CASE WHEN n.recipient_user_id IS NULL
+            THEN 'Distribution list: ' || n.recipient_email
+            ELSE u.display_name END                               AS recipient_name,
        n.actor_user_id,
        a.display_name                                            AS actor_name,
        n.state_code,
@@ -29,7 +33,7 @@ SELECT n.notification_id,
        n.sent_at,
        n.error_code
   FROM afh_notifications n
-  JOIN afh_users u ON u.user_id = n.recipient_user_id
+  LEFT JOIN afh_users u ON u.user_id = n.recipient_user_id
   LEFT JOIN afh_users a ON a.user_id = n.actor_user_id
   LEFT JOIN afh_tickets t ON t.ticket_id = n.ticket_id
  WHERE n.channel_code = 'EMAIL';

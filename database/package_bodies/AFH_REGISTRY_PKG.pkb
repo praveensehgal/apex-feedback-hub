@@ -178,6 +178,68 @@ CREATE OR REPLACE PACKAGE BODY afh_registry_pkg AS
               || NVL(TO_CHAR(p_hub_app_id), 'the default'));
   END set_hub_app_id;
 
+  -- Split on commas, semicolons and line breaks; lower-case, drop empty entries and repeats,
+  -- refuse anything that is not one plain address (no spaces, control characters, quotes,
+  -- brackets or display names), more than 20 addresses, or a list longer than the column.
+  FUNCTION parse_mail_list(p_addresses IN VARCHAR2) RETURN apex_t_varchar2 IS
+    c_max   CONSTANT PLS_INTEGER := 20;
+    c_part  CONSTANT VARCHAR2(40) := '[^]@[:space:][:cntrl:]<>()",;:\[]';
+    l_parts apex_t_varchar2 := apex_string.split(TRANSLATE(p_addresses, ';' || CHR(10) || CHR(13), ',,,'), ',');
+    l_out   apex_t_varchar2 := apex_t_varchar2();
+    l_one   VARCHAR2(32767);
+  BEGIN
+    FOR i IN 1 .. l_parts.COUNT LOOP
+      l_one := LOWER(TRIM(TRANSLATE(l_parts(i), CHR(9), ' ')));
+      IF l_one IS NOT NULL AND NOT l_one MEMBER OF l_out THEN
+        IF LENGTH(l_one) > 320
+           OR NOT REGEXP_LIKE(l_one, '^' || c_part || '+@' || c_part || '+\.' || REPLACE(c_part, '[^]', '[^].') || '+$') THEN
+          afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
+            'Not an e-mail address: ' || SUBSTR(l_one, 1, 100) || '. Separate addresses with commas.');
+        END IF;
+        l_out.EXTEND;
+        l_out(l_out.COUNT) := l_one;
+      END IF;
+    END LOOP;
+    IF l_out.COUNT > c_max THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
+        'A distribution list holds at most ' || c_max || ' addresses.');
+    END IF;
+    IF LENGTH(apex_string.join(l_out, ', ')) > 2000 THEN
+      afh_security_pkg.raise_error(afh_security_pkg.c_err_val_001,
+        'The distribution list is too long: at most 2000 characters, addresses separated by ", ".');
+    END IF;
+    RETURN l_out;
+  END parse_mail_list;
+
+  PROCEDURE set_mail_list(p_application_id IN NUMBER, p_addresses IN VARCHAR2) IS
+    l_old  afh_applications%ROWTYPE;
+    l_list afh_applications.mail_list%TYPE;
+  BEGIN
+    afh_security_pkg.assert_admin;
+    afh_security_pkg.assert_not_acting('change application registrations');
+    l_old  := afh_registry_int_pkg.app_row(p_application_id, 'Y');
+    l_list := apex_string.join(parse_mail_list(p_addresses), ', ');
+    IF NVL(l_old.mail_list, '~') = NVL(l_list, '~') THEN
+      RETURN;
+    END IF;
+    UPDATE afh_applications SET mail_list = l_list WHERE application_id = p_application_id;
+    audit_app(p_application_id, c_evt_app_updated,
+              afh_audit_pkg.json_obj(apex_t_varchar2('mail_list'), apex_t_varchar2(l_old.mail_list)),
+              afh_audit_pkg.json_obj(apex_t_varchar2('mail_list'), apex_t_varchar2(l_list)),
+              'Application ' || l_old.app_key || ': distribution list for e-mail '
+              || CASE WHEN l_list IS NULL THEN 'cleared' ELSE 'set' END);
+  END set_mail_list;
+
+  FUNCTION mail_list_addresses(p_application_id IN NUMBER) RETURN apex_t_varchar2 IS
+    l_list afh_applications.mail_list%TYPE;
+  BEGIN
+    SELECT MAX(mail_list) INTO l_list FROM afh_applications WHERE application_id = p_application_id;
+    IF l_list IS NULL THEN
+      RETURN apex_t_varchar2();
+    END IF;
+    RETURN apex_string.split(REPLACE(l_list, ', ', ','), ',');
+  END mail_list_addresses;
+
   PROCEDURE set_application_active(p_application_id IN NUMBER, p_is_active IN VARCHAR2) IS
     l_old  afh_applications%ROWTYPE;
     l_flag VARCHAR2(1) := UPPER(TRIM(p_is_active));

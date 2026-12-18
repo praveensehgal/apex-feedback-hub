@@ -124,7 +124,8 @@ CREATE OR REPLACE PACKAGE afh_notification_pkg AUTHID DEFINER AS
     p_to_owner         IN VARCHAR2 DEFAULT NULL,
     p_to_target        IN VARCHAR2 DEFAULT NULL,
     p_to_followers     IN VARCHAR2 DEFAULT NULL,
-    p_to_actor         IN VARCHAR2 DEFAULT NULL);
+    p_to_actor         IN VARCHAR2 DEFAULT NULL,
+    p_to_app_list      IN VARCHAR2 DEFAULT NULL);   -- Y: also the ticket application's distribution list
 
   -- ----------------------------------------------------------------- delivery (jobs)
   -- Process QUEUED EMAIL rows oldest first: MAIL_ENABLED='N' -> SKIPPED_DISABLED;

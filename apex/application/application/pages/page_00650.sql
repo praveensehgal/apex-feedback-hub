@@ -105,7 +105,8 @@ wwv_flow_imp_page.create_page_plug(
 ,p_plug_display_sequence=>15
 ,p_plug_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
 '<p class="afh-muted">A person named by a role gets this mail unless they muted the ticket, turned this event off,',
-' or chose In-app only. Followers get it only when their preferences say so. The template must be Active.</p>'))
+' or chose In-app only. Followers get it only when their preferences say so. The application''s distribution list is',
+' set on its Application page (Applications and Environments). The template must be Active.</p>'))
 ,p_plug_display_condition_type=>'EXPRESSION'
 ,p_plug_display_when_condition=>':P650_CHANNEL_CODE = ''EMAIL'' AND NVL(:P650_EVENT_CODE, ''X'') <> ''DIGEST'''
 ,p_plug_display_when_cond2=>'PLSQL'
@@ -452,6 +453,24 @@ wwv_flow_imp_page.create_page_item(
   'on_value', 'Y',
   'use_defaults', 'N')).to_clob
 );
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71300000000002320)
+,p_name=>'P650_TO_APP_LIST'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>55
+,p_item_plug_id=>wwv_flow_imp.id(71300000000002250)
+,p_prompt=>'The application''s distribution list'
+,p_display_as=>'NATIVE_YES_NO'
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'off_label', 'No',
+  'off_value', 'N',
+  'on_label', 'Yes',
+  'on_value', 'Y',
+  'use_defaults', 'N')).to_clob
+);
 wwv_flow_imp_page.create_page_validation(
  p_id=>wwv_flow_imp.id(71300000000002210)
 ,p_validation_name=>'Preview needs a ticket'
@@ -500,7 +519,8 @@ wwv_flow_imp_page.create_page_process(
 '    p_to_owner         => :P650_TO_OWNER,',
 '    p_to_target        => :P650_TO_TARGET,',
 '    p_to_followers     => :P650_TO_FOLLOWERS,',
-'    p_to_actor         => :P650_TO_ACTOR);',
+'    p_to_actor         => :P650_TO_ACTOR,',
+'    p_to_app_list      => :P650_TO_APP_LIST);',
 'END;'))
 ,p_process_clob_language=>'PLSQL'
 ,p_error_display_location=>'INLINE_IN_NOTIFICATION'
@@ -561,13 +581,14 @@ wwv_flow_imp_page.create_page_process(
 '         DBMS_LOB.SUBSTR(body_template, 32000, 1),',
 '         is_active,',
 '         description,',
-'         to_reporter, to_assignee, to_owner, to_target, to_followers, to_actor',
+'         to_reporter, to_assignee, to_owner, to_target, to_followers, to_actor, to_app_list',
 '    INTO :P650_TEMPLATE_ID,',
 '         :P650_SUBJECT_TEMPLATE,',
 '         :P650_BODY_TEMPLATE,',
 '         :P650_IS_ACTIVE,',
 '         :P650_DESCRIPTION,',
-'         :P650_TO_REPORTER, :P650_TO_ASSIGNEE, :P650_TO_OWNER, :P650_TO_TARGET, :P650_TO_FOLLOWERS, :P650_TO_ACTOR',
+'         :P650_TO_REPORTER, :P650_TO_ASSIGNEE, :P650_TO_OWNER, :P650_TO_TARGET, :P650_TO_FOLLOWERS, :P650_TO_ACTOR,',
+'         :P650_TO_APP_LIST',
 '    FROM afh_v_templates',
 '   WHERE event_code   = :P650_EVENT_CODE',
 '     AND channel_code = :P650_CHANNEL_CODE;',

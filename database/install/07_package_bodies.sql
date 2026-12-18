@@ -14,6 +14,7 @@
 @@../package_bodies/AFH_WORKFLOW_PKG.pkb
 @@../package_bodies/AFH_WORKFLOW_INT_PKG.pkb
 @@../package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
+@@../package_bodies/AFH_NOTIFICATION_LIST_PKG.pkb
 @@../package_bodies/AFH_NOTIFICATION_PKG.pkb
 @@../package_bodies/AFH_REPORTING_PKG.pkb
 @@../package_bodies/AFH_RETENTION_PKG.pkb

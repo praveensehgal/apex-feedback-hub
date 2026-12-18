@@ -12,6 +12,9 @@
 -- Since Release 1.0.87 this script also reloads AFH_NOTIFICATION_PKG's body: on Oracle 19c the
 -- body shipped from 1.0.79 to 1.0.86 does not compile, and reloading AFH_SECURITY_PKG's spec
 -- would otherwise leave it invalid and stop the verify below with AFH-INS-009.
+-- Since Release 1.0.89 it also adds the distribution-list columns and loads the registry and mail
+-- packages: this tree's shared seed and mail code use them, so without them a 1.0.82 site upgraded
+-- with a later bundle stops here (found in the 1.0.82 -> 1.0.86 rehearsal, 2026-12-18).
 --
 -- What changes (design docs/superpowers/specs/2026-12-15-hub-access-switch-design.md):
 --   * setting REPORTER_HUB_ACCESS (YN, starts at Y; a value already set is kept). With N a user
@@ -48,6 +51,16 @@ BEGIN
   END IF;
 END;
 /
+PROMPT ---- tables, constraints and packages the current mail code needs (Release 1.0.89: distribution lists)
+@@../../tables/AFH_APPLICATIONS.sql
+@@../../tables/AFH_NOTIFICATION_TEMPLATES.sql
+@@../../tables/AFH_NOTIFICATIONS.sql
+@@../../constraints/AFH_NOTIFICATION_TEMPLATES_cons.sql
+@@../../constraints/AFH_NOTIFICATIONS_cons.sql
+@@../../packages/AFH_REGISTRY_PKG.pks
+@@../../packages/AFH_NOTIFICATION_INT_PKG.pks
+@@../../packages/AFH_NOTIFICATION_LIST_PKG.pks
+@@../../packages/AFH_NOTIFICATION_PKG.pks
 PROMPT ---- package specifications
 @@../../packages/AFH_SECURITY_PKG.pks
 @@../../packages/AFH_SUBMIT_PKG.pks
@@ -58,7 +71,9 @@ PROMPT ---- views
 PROMPT ---- package bodies
 @@../../package_bodies/AFH_SECURITY_PKG.pkb
 @@../../package_bodies/AFH_SUBMIT_PKG.pkb
+@@../../package_bodies/AFH_REGISTRY_PKG.pkb
 @@../../package_bodies/AFH_NOTIFICATION_INT_PKG.pkb
+@@../../package_bodies/AFH_NOTIFICATION_LIST_PKG.pkb
 @@../../package_bodies/AFH_NOTIFICATION_PKG.pkb
 @@../../package_bodies/AFH_WORKFLOW_PKG.pkb
 @@../../package_bodies/AFH_WORKFLOW_INT_PKG.pkb

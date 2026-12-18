@@ -593,13 +593,14 @@ testing, test request and outcome, resolution, rejection, closure, reopening, an
 
 Each e-mail template on Notification Templates (page 65) names its recipients by role: the person
 who submitted the ticket, the assignee, the owner, the person the event is about (the one assigned,
-mentioned or asked), and the followers. A last switch keeps the person who made the change when one
-of those roles names them, so a submitter gets the confirmation of their own ticket and an admin who
+mentioned or asked), the followers, and the application's distribution list (see *How do I send new
+tickets to a team's mailing list?*). A last switch keeps the person who made the change when one of
+those roles names them, so a submitter gets the confirmation of their own ticket and an admin who
 assigns a ticket to themselves still gets "Assigned". Open an e-mail template to change them.
 
 | E-mail | Starting recipients |
 |---|---|
-| New ticket | The submitter only |
+| New ticket | The submitter, and the application's distribution list when one is set |
 | Assigned | The assignee and the submitter |
 | Resolved, Closed | The submitter, and followers whose preset includes it |
 | Information requested, Test requested, Mentioned | The person asked or mentioned |
@@ -609,6 +610,18 @@ A person named by a role gets the mail whatever their preset, unless they muted 
 that event off, or chose In-app only. Followers get it only when their preset includes the event. A
 template that is not **Active** sends nothing. When one status change also has its own e-mail
 (resolved, closed, rejected, reopened ...), nobody gets a second "Status changed" mail for it.
+
+### How do I send new tickets to a team's mailing list?
+
+Administration > Applications and Environments > open the application > **Distribution list for
+e-mail**: enter the addresses (up to 20, separated by commas) > Save. Each application has its own
+list, kept in the Hub's database. Every new ticket of that application is then mailed to each
+address, greeting "<application> team". An address that already gets the mail as a Hub user (the
+owner, say) gets it once. While the Hub is closed to people without a role (`REPORTER_HUB_ACCESS`
+= N), the list's mail has no link to the ticket, because the Hub cannot tell who is on the list.
+To mail the list about other events too, open that e-mail template on Notification Templates and
+switch on **The application's distribution list**. The Mail log shows these mails as
+"Distribution list: <address>".
 
 ### Why did someone not get an e-mail?
 

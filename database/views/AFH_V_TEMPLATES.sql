@@ -15,13 +15,15 @@ SELECT t.notification_template_id,
        t.to_target,
        t.to_followers,
        t.to_actor,
+       t.to_app_list,
        -- EMAIL rows: who gets the mail, for the list on page 65 (Release 1.0.77)
        CASE WHEN t.channel_code = 'EMAIL' AND t.event_code <> 'DIGEST' THEN
          NVL(LTRIM(CASE WHEN t.to_reporter  = 'Y' THEN ', Reporter' END
                 || CASE WHEN t.to_assignee  = 'Y' THEN ', Assignee' END
                 || CASE WHEN t.to_owner     = 'Y' THEN ', Owner' END
                 || CASE WHEN t.to_target    = 'Y' THEN ', Addressed person' END
-                || CASE WHEN t.to_followers = 'Y' THEN ', Followers' END, ', '), 'Nobody')
+                || CASE WHEN t.to_followers = 'Y' THEN ', Followers' END
+                || CASE WHEN t.to_app_list  = 'Y' THEN ', Distribution list' END, ', '), 'Nobody')
          || CASE WHEN t.to_actor = 'Y' THEN ' (even the person who acted)' END
        END AS recipients_label,
        CASE WHEN t.last_updated_by = t.created_by THEN 'N' ELSE 'Y' END AS is_customized_yn,

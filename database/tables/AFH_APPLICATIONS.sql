@@ -39,6 +39,19 @@ BEGIN
   END IF;
 END;
 /
+-- Added in Release 1.0.89: addresses (a team's distribution list) that get the mails whose
+-- template has "The application's distribution list" on. Normalized by afh_registry_pkg.set_mail_list.
+DECLARE
+  l_cnt PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_tab_columns
+   WHERE table_name = 'AFH_APPLICATIONS' AND column_name = 'MAIL_LIST';
+  IF l_cnt = 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE afh_applications ADD (mail_list VARCHAR2(2000 CHAR))';
+  END IF;
+END;
+/
 COMMENT ON TABLE afh_applications IS 'Registered host applications';
 COMMENT ON COLUMN afh_applications.shared_secret IS 'HMAC key for SIGNED_ENVELOPE mode; exposed by no view';
 COMMENT ON COLUMN afh_applications.hub_app_id IS 'APEX application ID of the Hub its users open (mail links); NULL = config FEEDBACK_APP_ID';
+COMMENT ON COLUMN afh_applications.mail_list IS 'Distribution list for e-mail: lower-case addresses separated by ", "; NULL = none';

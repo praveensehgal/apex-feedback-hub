@@ -69,3 +69,14 @@ BEGIN
   END IF;
 END;
 /
+DECLARE
+  l_cnt PLS_INTEGER;
+BEGIN
+  -- Added in Release 1.0.89: only an e-mail may go to an address instead of a Hub user.
+  SELECT COUNT(*) INTO l_cnt FROM user_constraints WHERE constraint_name = 'AFH_NOTIFICATIONS_CK4';
+  IF l_cnt = 0 THEN
+    EXECUTE IMMEDIATE q'[ALTER TABLE afh_notifications ADD CONSTRAINT AFH_NOTIFICATIONS_CK4 CHECK (
+      recipient_user_id IS NOT NULL OR (recipient_email IS NOT NULL AND channel_code = 'EMAIL'))]';
+  END IF;
+END;
+/

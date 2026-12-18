@@ -60,6 +60,25 @@ BEGIN
   END IF;
 END;
 /
+-- Added in Release 1.0.89: an e-mail to an address on an application's distribution list has no
+-- Hub user behind it: recipient_user_id is NULL and recipient_email holds the address
+-- (AFH_NOTIFICATIONS_CK4 allows that for EMAIL rows only).
+DECLARE
+  l_cnt PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_tab_columns
+   WHERE table_name = 'AFH_NOTIFICATIONS' AND column_name = 'RECIPIENT_EMAIL';
+  IF l_cnt = 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE afh_notifications ADD (recipient_email VARCHAR2(320 CHAR))';
+  END IF;
+  SELECT COUNT(*) INTO l_cnt FROM user_tab_columns
+   WHERE table_name = 'AFH_NOTIFICATIONS' AND column_name = 'RECIPIENT_USER_ID' AND nullable = 'N';
+  IF l_cnt > 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE afh_notifications MODIFY (recipient_user_id NULL)';
+  END IF;
+END;
+/
 COMMENT ON TABLE afh_notifications IS 'In-app, e-mail and digest notification records';
 COMMENT ON COLUMN afh_notifications.apex_mail_id IS 'APEX_MAIL id of the queued e-mail (EMAIL channel); joined to APEX_MAIL_LOG to reconcile the relay outcome';
 COMMENT ON COLUMN afh_notifications.skip_reason IS 'EMAIL rows in state SKIPPED: ACTOR, TEMPLATE_OFF, MUTED, TURNED_OFF, IN_APP_ONLY, PRESET, NO_ADDRESS or STALE';
+COMMENT ON COLUMN afh_notifications.recipient_email IS 'EMAIL rows for a distribution-list address: the address (recipient_user_id is NULL)';

@@ -338,6 +338,26 @@ wwv_flow_imp_page.create_page_item(
   'number_alignment', 'left',
   'virtual_keyboard', 'decimal')).to_clob
 );
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(71000000000001310)
+,p_name=>'P610_MAIL_LIST'
+,p_source_data_type=>'VARCHAR2'
+,p_item_sequence=>87
+,p_item_plug_id=>wwv_flow_imp.id(71000000000001010)
+,p_prompt=>'Distribution list for e-mail'
+,p_display_as=>'NATIVE_TEXTAREA'
+,p_cMaxlength=>2000
+,p_cHeight=>2
+,p_field_template=>3031561666792084173
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_inline_help_text=>'Addresses, separated by commas, that get the mails whose template sends to the application''s distribution list (New ticket, to start). Leave empty for none.'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'auto_height', 'N',
+  'character_counter', 'N',
+  'resizable', 'Y',
+  'trim_spaces', 'BOTH')).to_clob
+);
 wwv_flow_imp_page.create_page_validation(
  p_id=>wwv_flow_imp.id(71000000000001230)
 ,p_validation_name=>'App key format'
@@ -400,6 +420,7 @@ wwv_flow_imp_page.create_page_process(
 '      p_min_adapter_version => :P610_MIN_ADAPTER_VERSION);',
 '  END IF;',
 '  afh_registry_pkg.set_hub_app_id(:P610_APPLICATION_ID, :P610_HUB_APP_ID);',
+'  afh_registry_pkg.set_mail_list(:P610_APPLICATION_ID, :P610_MAIL_LIST);',
 'END;'))
 ,p_process_clob_language=>'PLSQL'
 ,p_error_display_location=>'INLINE_IN_NOTIFICATION'
@@ -459,8 +480,8 @@ wwv_flow_imp_page.create_page_process(
 ,p_process_name=>'Load application'
 ,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
 'BEGIN',
-'  SELECT app_key, display_name, apex_app_id, owner_user_id, identity_mode, min_adapter_version, description, is_active, hub_app_id',
-'    INTO :P610_APP_KEY, :P610_DISPLAY_NAME, :P610_APEX_APP_ID, :P610_OWNER_USER_ID, :P610_IDENTITY_MODE, :P610_MIN_ADAPTER_VERSION, :P610_DESCRIPTION, :P610_IS_ACTIVE, :P610_HUB_APP_ID',
+'  SELECT app_key, display_name, apex_app_id, owner_user_id, identity_mode, min_adapter_version, description, is_active, hub_app_id, mail_list',
+'    INTO :P610_APP_KEY, :P610_DISPLAY_NAME, :P610_APEX_APP_ID, :P610_OWNER_USER_ID, :P610_IDENTITY_MODE, :P610_MIN_ADAPTER_VERSION, :P610_DESCRIPTION, :P610_IS_ACTIVE, :P610_HUB_APP_ID, :P610_MAIL_LIST',
 '    FROM afh_v_applications',
 '   WHERE application_id = :P610_APPLICATION_ID;',
 'END;'))

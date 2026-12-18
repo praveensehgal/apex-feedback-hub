@@ -374,14 +374,16 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
   END ticket_facts;
 
   -- Placeholder values that describe the parties and the message.
+  -- p_recipient_name replaces the recipient's name (a distribution list has no Hub user).
   PROCEDURE party_facts(
     p_recipient_id IN NUMBER,
     p_summary      IN VARCHAR2,
     p_names        IN OUT NOCOPY apex_t_varchar2,
-    p_values       IN OUT NOCOPY apex_t_varchar2) IS
+    p_values       IN OUT NOCOPY apex_t_varchar2,
+    p_recipient_name IN VARCHAR2 DEFAULT NULL) IS
   BEGIN
     apex_string.push(p_names, 'ACTOR');        apex_string.push(p_values, user_display(afh_security_pkg.current_user_id));
-    apex_string.push(p_names, 'RECIPIENT');    apex_string.push(p_values, user_display(p_recipient_id));
+    apex_string.push(p_names, 'RECIPIENT');    apex_string.push(p_values, COALESCE(p_recipient_name, user_display(p_recipient_id)));
     apex_string.push(p_names, 'PRODUCT_NAME'); apex_string.push(p_values, product_name);
     apex_string.push(p_names, 'SUMMARY');      apex_string.push(p_values, p_summary);
   END party_facts;
@@ -444,6 +446,34 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     o_body    := REPLACE(substitute(l_body, l_names, l_values), '#ITEMS#', p_items);
   END render_core;
 
+  PROCEDURE render_list(
+    p_event_code IN  VARCHAR2,
+    p_ticket_id  IN  NUMBER,
+    p_summary    IN  VARCHAR2,
+    o_subject    OUT VARCHAR2,
+    o_body       OUT CLOB) IS
+    l_subject VARCHAR2(500 CHAR);
+    l_body    CLOB;
+    l_team    VARCHAR2(300 CHAR);
+    l_names   apex_t_varchar2 := apex_t_varchar2();
+    l_values  apex_t_varchar2 := apex_t_varchar2();
+  BEGIN
+    IF NOT load_template(p_event_code, c_channel_email, l_subject, l_body) THEN
+      fallback_template(p_event_code, c_channel_email, l_subject, l_body);
+    END IF;
+    IF afh_security_pkg.config_yn('REPORTER_HUB_ACCESS', 'Y') = 'N' THEN
+      l_body    := without_link(l_body);
+      l_subject := RTRIM(REPLACE(l_subject, '#LINK#'));
+    END IF;
+    SELECT a.display_name || ' team' INTO l_team
+      FROM afh_tickets t JOIN afh_applications a ON a.application_id = t.application_id
+     WHERE t.ticket_id = p_ticket_id;
+    ticket_facts(p_ticket_id, l_names, l_values);
+    party_facts(NULL, p_summary, l_names, l_values, l_team);
+    o_subject := SUBSTR(substitute(l_subject, l_names, l_values), 1, 500);
+    o_body    := substitute(l_body, l_names, l_values);
+  END render_list;
+
   -- ------------------------------------------------------------------ delivery
   -- Addresses are stripped before anything reaches the integration-health table.
   FUNCTION safe_error(p_text IN VARCHAR2) RETURN VARCHAR2 IS
@@ -483,10 +513,11 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_int_pkg AS
     l_from     VARCHAR2(320 CHAR) := TRIM(afh_security_pkg.config_value('MAIL_FROM'));
     l_mail_id  NUMBER;
   BEGIN
-    SELECT u.email, n.subject, n.body, n.delivery_attempts
+    -- a distribution-list mail has no Hub user: its address is on the row (Release 1.0.89)
+    SELECT COALESCE(u.email, n.recipient_email), n.subject, n.body, n.delivery_attempts
       INTO l_email, l_subject, l_body, l_attempts
       FROM afh_notifications n
-      JOIN afh_users u ON u.user_id = n.recipient_user_id
+      LEFT JOIN afh_users u ON u.user_id = n.recipient_user_id
      WHERE n.notification_id = p_notification_id
        AND n.channel_code = c_channel_email
        AND n.state_code = 'QUEUED'

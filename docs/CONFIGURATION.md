@@ -81,6 +81,12 @@ mail and a network ACL for the APEX engine schema (`APEX_240200` on 24.2) must e
 from (`#ENVIRONMENT#`, the registered environment code), and mail links open the ticket through
 page 11 *Open Ticket*, so `BASE_URL` and `FEEDBACK_APP_ID` must both be set.
 
+Each registered application can also have a **distribution list for e-mail** (page 610, stored in
+`AFH_APPLICATIONS.mail_list`, up to 20 addresses). It is per application, not a setting below: the
+e-mail templates whose recipient *The application's distribution list* is on (New ticket, from
+Release 1.0.89) mail every address on the ticket application's list. While `REPORTER_HUB_ACCESS` is
+`N` that mail carries no ticket link.
+
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `MAIL_ENABLED` | YN | `N` | Send e-mail notifications. `N` queues nothing; the mail worker job is a no-op |

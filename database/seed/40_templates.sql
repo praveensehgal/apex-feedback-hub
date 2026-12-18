@@ -41,12 +41,13 @@ DECLARE
       SET t.subject_template = p_subject, t.body_template = p_body, t.description = p_desc
       WHERE t.last_updated_by = t.created_by
     WHEN NOT MATCHED THEN INSERT (event_code, channel_code, subject_template, body_template, is_active, description,
-                                  to_reporter, to_target, to_followers, to_actor)
+                                  to_reporter, to_target, to_followers, to_actor, to_app_list)
       VALUES (s.event_code, s.channel_code, p_subject, p_body, 'Y', p_desc,
               CASE WHEN p_event IN ('NEW_TICKET','ASSIGNMENT','RESOLUTION','CLOSURE') THEN 'Y' ELSE 'N' END,
               CASE WHEN p_event = 'NEW_TICKET' THEN 'N' ELSE 'Y' END,
               CASE WHEN p_event IN ('NEW_TICKET','ASSIGNMENT','INFO_REQUEST','TEST_REQUEST','MENTION') THEN 'N' ELSE 'Y' END,
-              CASE WHEN p_event IN ('NEW_TICKET','ASSIGNMENT','RESOLUTION','CLOSURE') THEN 'Y' ELSE 'N' END);
+              CASE WHEN p_event IN ('NEW_TICKET','ASSIGNMENT','RESOLUTION','CLOSURE') THEN 'Y' ELSE 'N' END,
+              CASE WHEN p_event = 'NEW_TICKET' AND p_channel = 'EMAIL' THEN 'Y' ELSE 'N' END);
   END seed;
 
   -- Both channels for one event: the phrase drives the subject, the lead the mail body.

@@ -23,7 +23,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     to_owner     VARCHAR2(1) := 'N',
     to_target    VARCHAR2(1) := 'Y',
     to_followers VARCHAR2(1) := 'Y',
-    to_actor     VARCHAR2(1) := 'N');
+    to_actor     VARCHAR2(1) := 'N',
+    to_app_list  VARCHAR2(1) := 'N');
 
   c_max_retries    CONSTANT PLS_INTEGER  := 3;
   c_src_manual     CONSTANT VARCHAR2(30) := 'MANUAL';
@@ -379,8 +380,9 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
   FUNCTION mail_rules(p_event_code IN VARCHAR2) RETURN t_mail_rules IS
     l_r t_mail_rules;
   BEGIN
-    SELECT t.is_active, t.to_reporter, t.to_assignee, t.to_owner, t.to_target, t.to_followers, t.to_actor
-      INTO l_r.is_active, l_r.to_reporter, l_r.to_assignee, l_r.to_owner, l_r.to_target, l_r.to_followers, l_r.to_actor
+    SELECT t.is_active, t.to_reporter, t.to_assignee, t.to_owner, t.to_target, t.to_followers, t.to_actor, t.to_app_list
+      INTO l_r.is_active, l_r.to_reporter, l_r.to_assignee, l_r.to_owner, l_r.to_target, l_r.to_followers,
+           l_r.to_actor, l_r.to_app_list
       FROM afh_notification_templates t
      WHERE t.event_code = p_event_code AND t.channel_code = 'EMAIL';
     RETURN l_r;
@@ -544,6 +546,12 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
       mail_one(p_event_code, p_ticket_id, l_app, r.user_id, r.email, r.by_role, l_r.is_active, l_reason,
                l_no, p_summary, p_actor, p_task_id, p_link, l_direct, p_counts);
     END LOOP;
+    IF l_r.to_app_list = 'Y' AND l_r.is_active = 'Y' THEN   -- the application's distribution list (1.0.89)
+      p_counts(c_cnt_email) := p_counts(c_cnt_email) + afh_notification_list_pkg.raise(
+        p_event_code, p_ticket_id, l_app, p_summary, p_actor,
+        CASE WHEN p_notify_actor = 'Y' OR l_r.to_actor = 'Y' THEN 'Y' ELSE 'N' END,
+        p_task_id, p_link, g_mailed);
+    END IF;
   END raise_mail;
 
   PROCEDURE raise_event(
@@ -576,6 +584,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     IF p_dedupe_mail = 'Y' AND g_mailed_ticket = p_ticket_id THEN
       l_covered := g_mailed;
     END IF;
+    afh_notification_list_pkg.start_event(p_ticket_id,
+      CASE WHEN p_dedupe_mail = 'Y' AND g_mailed_ticket = p_ticket_id THEN 'Y' ELSE 'N' END);
     g_mailed        := apex_t_number();
     g_mailed_ticket := p_ticket_id;
     raise_mail(p_event_code, p_ticket_id, p_target_user_id, p_task_id, p_summary, p_notify_actor,
@@ -640,13 +650,14 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     RETURN afh_notification_int_pkg.ticket_link(p_ticket_id);
   END ticket_link;
 
-  -- Recipients as audit facts: 'reporter,assignee,...' for the six to_* flags.
-  FUNCTION recipients_text(p_rep IN VARCHAR2, p_asg IN VARCHAR2, p_own IN VARCHAR2,
-                           p_tgt IN VARCHAR2, p_fol IN VARCHAR2, p_act IN VARCHAR2) RETURN VARCHAR2 IS
+  -- Recipients as audit facts: 'reporter,assignee,...' for the seven to_* flags.
+  FUNCTION recipients_text(p_rep IN VARCHAR2, p_asg IN VARCHAR2, p_own IN VARCHAR2, p_tgt IN VARCHAR2,
+                           p_fol IN VARCHAR2, p_act IN VARCHAR2, p_lst IN VARCHAR2) RETURN VARCHAR2 IS
   BEGIN
     RETURN LTRIM(CASE WHEN p_rep = 'Y' THEN ',reporter' END || CASE WHEN p_asg = 'Y' THEN ',assignee' END
               || CASE WHEN p_own = 'Y' THEN ',owner' END    || CASE WHEN p_tgt = 'Y' THEN ',target' END
-              || CASE WHEN p_fol = 'Y' THEN ',followers' END || CASE WHEN p_act = 'Y' THEN ',actor' END, ',');
+              || CASE WHEN p_fol = 'Y' THEN ',followers' END || CASE WHEN p_act = 'Y' THEN ',actor' END
+              || CASE WHEN p_lst = 'Y' THEN ',app_list' END, ',');
   END recipients_text;
 
   PROCEDURE upsert_template(
@@ -661,7 +672,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     p_to_owner         IN VARCHAR2 DEFAULT NULL,
     p_to_target        IN VARCHAR2 DEFAULT NULL,
     p_to_followers     IN VARCHAR2 DEFAULT NULL,
-    p_to_actor         IN VARCHAR2 DEFAULT NULL) IS
+    p_to_actor         IN VARCHAR2 DEFAULT NULL,
+    p_to_app_list      IN VARCHAR2 DEFAULT NULL) IS
     l_id     NUMBER;
     l_before CLOB;
     l_t      afh_notification_templates%ROWTYPE;
@@ -680,6 +692,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
     IF p_to_target    IS NOT NULL THEN assert_yn(p_to_target,    'Addressed person'); END IF;
     IF p_to_followers IS NOT NULL THEN assert_yn(p_to_followers, 'Followers'); END IF;
     IF p_to_actor     IS NOT NULL THEN assert_yn(p_to_actor,     'Person who acted'); END IF;
+    IF p_to_app_list  IS NOT NULL THEN assert_yn(p_to_app_list,  'Distribution list'); END IF;
     BEGIN
       SELECT * INTO l_t
         FROM afh_notification_templates t
@@ -688,7 +701,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
       l_before := afh_audit_pkg.json_obj(apex_t_varchar2('subject_template', 'is_active', 'recipients'),
                     apex_t_varchar2(l_t.subject_template, l_t.is_active,
                       recipients_text(l_t.to_reporter, l_t.to_assignee, l_t.to_owner,
-                                      l_t.to_target, l_t.to_followers, l_t.to_actor)));
+                                      l_t.to_target, l_t.to_followers, l_t.to_actor, l_t.to_app_list)));
       UPDATE afh_notification_templates t
          SET t.subject_template = p_subject_template, t.body_template = p_body_template,
              t.is_active = p_is_active, t.description = p_description,
@@ -697,7 +710,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
              t.to_owner     = NVL(p_to_owner,     t.to_owner),
              t.to_target    = NVL(p_to_target,    t.to_target),
              t.to_followers = NVL(p_to_followers, t.to_followers),
-             t.to_actor     = NVL(p_to_actor,     t.to_actor)
+             t.to_actor     = NVL(p_to_actor,     t.to_actor),
+             t.to_app_list  = NVL(p_to_app_list,  t.to_app_list)
        WHERE t.notification_template_id = l_id;
     EXCEPTION
       WHEN NO_DATA_FOUND THEN
@@ -710,7 +724,8 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
                t.to_owner     = NVL(p_to_owner,     t.to_owner),
                t.to_target    = NVL(p_to_target,    t.to_target),
                t.to_followers = NVL(p_to_followers, t.to_followers),
-               t.to_actor     = NVL(p_to_actor,     t.to_actor)
+               t.to_actor     = NVL(p_to_actor,     t.to_actor),
+               t.to_app_list  = NVL(p_to_app_list,  t.to_app_list)
          WHERE t.notification_template_id = l_id;
     END;
     SELECT * INTO l_t FROM afh_notification_templates t WHERE t.notification_template_id = l_id;
@@ -721,7 +736,7 @@ CREATE OR REPLACE PACKAGE BODY afh_notification_pkg AS
         apex_t_varchar2('event_code', 'channel_code', 'subject_template', 'is_active', 'recipients'),
         apex_t_varchar2(p_event_code, p_channel_code, p_subject_template, p_is_active,
                         recipients_text(l_t.to_reporter, l_t.to_assignee, l_t.to_owner,
-                                        l_t.to_target, l_t.to_followers, l_t.to_actor))),
+                                        l_t.to_target, l_t.to_followers, l_t.to_actor, l_t.to_app_list))),
       p_summary      => 'Template ' || p_event_code || '/' || p_channel_code || ' saved', p_is_public => 'N');
   END upsert_template;
 

@@ -10,6 +10,7 @@ SELECT a.application_id,
        a.adapter_version,
        a.min_adapter_version,
        a.hub_app_id,
+       a.mail_list,
        a.is_active,
        a.description,
        (SELECT COUNT(*) FROM afh_environments e

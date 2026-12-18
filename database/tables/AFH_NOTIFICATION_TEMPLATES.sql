@@ -75,6 +75,42 @@ BEGIN
   END IF;
 END;
 /
+-- Added in Release 1.0.89: mail the application's distribution list (AFH_APPLICATIONS.mail_list).
+-- Switched on once, in the block that adds the column, for the New ticket e-mail only, also when an
+-- administrator has customized that template (the column is new, so there is no choice to keep).
+-- The audit trigger is off for that UPDATE, as above. 40_templates.sql does the same on insert.
+DECLARE
+  l_cnt PLS_INTEGER;
+  l_trg PLS_INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO l_cnt FROM user_tab_columns
+   WHERE table_name = 'AFH_NOTIFICATION_TEMPLATES' AND column_name = 'TO_APP_LIST';
+  IF l_cnt > 0 THEN
+    RETURN;
+  END IF;
+  EXECUTE IMMEDIATE q'[ALTER TABLE afh_notification_templates ADD (
+    to_app_list VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL)]';
+  SELECT COUNT(*) INTO l_trg FROM user_triggers WHERE trigger_name = 'AFH_NOTIFICATION_TEMPLATES_AUD_TRG';
+  IF l_trg > 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER afh_notification_templates_aud_trg DISABLE';
+  END IF;
+  BEGIN
+    EXECUTE IMMEDIATE q'[
+      UPDATE afh_notification_templates SET to_app_list = 'Y'
+       WHERE event_code = 'NEW_TICKET' AND channel_code = 'EMAIL']';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF l_trg > 0 THEN
+        EXECUTE IMMEDIATE 'ALTER TRIGGER afh_notification_templates_aud_trg ENABLE';
+      END IF;
+      RAISE;
+  END;
+  COMMIT;
+  IF l_trg > 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER afh_notification_templates_aud_trg ENABLE';
+  END IF;
+END;
+/
 COMMENT ON TABLE afh_notification_templates IS 'Subject and body templates per event and channel';
 COMMENT ON COLUMN afh_notification_templates.to_reporter  IS 'EMAIL rows: mail the person who submitted the ticket';
 COMMENT ON COLUMN afh_notification_templates.to_assignee  IS 'EMAIL rows: mail the assignee of the ticket';
@@ -82,4 +118,5 @@ COMMENT ON COLUMN afh_notification_templates.to_owner     IS 'EMAIL rows: mail t
 COMMENT ON COLUMN afh_notification_templates.to_target    IS 'EMAIL rows: mail the person the event is addressed to';
 COMMENT ON COLUMN afh_notification_templates.to_followers IS 'EMAIL rows: mail followers (their preset decides; never for personal events)';
 COMMENT ON COLUMN afh_notification_templates.to_actor     IS 'EMAIL rows: the person who acted is still mailed when a role above names them';
+COMMENT ON COLUMN afh_notification_templates.to_app_list  IS 'EMAIL rows: mail the ticket application''s distribution list (AFH_APPLICATIONS.mail_list)';
 

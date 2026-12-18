@@ -84,6 +84,15 @@ CREATE OR REPLACE PACKAGE afh_notification_int_pkg AUTHID DEFINER AS
     p_items        IN  CLOB,
     o_subject      OUT VARCHAR2,
     o_body         OUT CLOB);
+  -- The EMAIL template rendered for an application's distribution list (Release 1.0.89): greets
+  -- "<application> team", and leaves the ticket link out while REPORTER_HUB_ACCESS = N because
+  -- the Hub cannot tell whether the list's members hold a Hub role.
+  PROCEDURE render_list(
+    p_event_code IN  VARCHAR2,
+    p_ticket_id  IN  NUMBER,
+    p_summary    IN  VARCHAR2,
+    o_subject    OUT VARCHAR2,
+    o_body       OUT CLOB);
   FUNCTION ticket_link(p_ticket_id IN NUMBER) RETURN VARCHAR2;
   -- Relative in-app link for afh_notifications.link_target.
   FUNCTION in_app_link(p_ticket_no IN VARCHAR2) RETURN VARCHAR2;

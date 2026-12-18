@@ -37,6 +37,15 @@ CREATE OR REPLACE PACKAGE afh_registry_pkg AUTHID DEFINER AS
   -- NULL clears it: links then use config FEEDBACK_APP_ID.
   PROCEDURE set_hub_app_id(p_application_id IN NUMBER, p_hub_app_id IN NUMBER);
 
+  -- The application's distribution list for e-mail (Release 1.0.89): up to 20 addresses separated
+  -- by commas, semicolons or new lines. Stored lower-case, repeats dropped, as "a@x.org, b@y.org".
+  -- One bad address refuses the whole list (AFH-VAL-001). NULL or separators only clears it.
+  PROCEDURE set_mail_list(p_application_id IN NUMBER, p_addresses IN VARCHAR2);
+
+  -- The stored list as separate addresses; empty when there is none. No permission check:
+  -- the notification packages call it while raising mail for any user's action.
+  FUNCTION mail_list_addresses(p_application_id IN NUMBER) RETURN apex_t_varchar2;
+
   -- Replace the shared secret; returns the new secret (base64url) for one-time display.
   FUNCTION rotate_secret(p_application_id IN NUMBER) RETURN VARCHAR2;
 
